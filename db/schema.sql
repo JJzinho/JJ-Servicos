@@ -70,13 +70,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS accounts_candidate_cpf
   ON jj.accounts ((profile->>'cpf')) WHERE role='candidate' AND profile ? 'cpf';
 ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS match_facts jsonb;
 
--- Lista com pelo menos cinco perfis e novas rodadas de triagem na mesma vaga.
+-- Lista de até cinco perfis ativos, com substitutos de triagem na mesma vaga.
 ALTER TABLE jj.selections DROP CONSTRAINT IF EXISTS selections_position_check;
 ALTER TABLE jj.selections ADD CONSTRAINT selections_position_check CHECK (position >= 1);
 -- Convite da empresa e resposta do candidato. O contato só é liberado após o aceite.
 ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS invited_at timestamptz;
 ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS response text;
 ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS responded_at timestamptz;
+-- A empresa pode recusar um perfil da lista antes de convidá-lo.
+ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS rejected_at timestamptz;
 ALTER TABLE jj.selections DROP CONSTRAINT IF EXISTS selections_response_check;
 ALTER TABLE jj.selections ADD CONSTRAINT selections_response_check
   CHECK (response IN ('accepted','declined') AND invited_at IS NOT NULL OR response IS NULL);

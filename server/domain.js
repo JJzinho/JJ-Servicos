@@ -167,6 +167,7 @@ export function profileData(role, body, previousSector) {
     hard,
     soft,
     school: choice(body.school, schools, 'formação'),
+    about: field(body.about ?? '', 'sobre você', 2400, false),
     availability: choice(body.availability, shifts, 'disponibilidade'),
   };
 }
@@ -184,11 +185,12 @@ export function companySettingsData(body) {
     notes: field(body?.notes ?? '', 'informações adicionais', 2400, false),
   };
 }
-export const listSize = { min: 5, max: 10 };
+export const listSize = { max: 5 };
 // Sem o telefone: o contato só é liberado depois que o candidato aceita o convite.
 export function publicProfile(p) {
-  const { city, school, availability, hard, soft } = p;
+  const { city, school, availability, hard, soft, about } = p;
   return {
+    about: about ?? '',
     city,
     school,
     availability,

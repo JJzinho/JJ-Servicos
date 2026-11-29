@@ -34,8 +34,9 @@ const address = {
   district: 'Recife', city: 'Recife', state: 'PE',
 };
 
-test('vaga: lista com pelo menos 5 perfis, convite, aceite e contato liberado', { skip: !databaseUrl && 'defina TEST_DATABASE_URL' }, async () => {
+test('vaga: lista de até 5 perfis, recusa, convite, aceite e contato liberado', { skip: !databaseUrl && 'defina TEST_DATABASE_URL' }, async () => {
   process.env.DATABASE_URL = databaseUrl;
+  delete process.env.GEMINI_API_KEY;
   const realFetch = globalThis.fetch;
   // As consultas de CEP não saem para a internet durante o teste.
   globalThis.fetch = (url, options) =>
@@ -99,20 +100,37 @@ test('vaga: lista com pelo menos 5 perfis, convite, aceite e contato liberado', 
       candidates.push({ call, id: (await call('/me')).data.id });
     }
 
+    // Campo opcional "sobre você" chega à empresa junto com o perfil.
+    const me = (await candidates[0].call('/me')).data;
+    assert.equal((await candidates[0].call('/me', 'PUT', {
+      ...me.profile, name: me.name, consent: true, about: 'Gosto de lidar com o público.',
+    })).status, 200);
+
     const admin = await client('admin', 'equipe@teste.dev');
-    const review = (await admin(`/jobs/${job.id}/review`)).data;
-    assert.equal(review.length, 7);
-    assert.ok(!('phone' in review[0].profile), 'a triagem não expõe o telefone');
-    const ids = review.map((c) => c.id);
-    assert.equal((await admin(`/jobs/${job.id}/publish`, 'POST', { candidates: ids.slice(0, 4) })).status, 400,
-      'menos de 5 perfis é recusado quando há 5 ou mais compatíveis');
-    assert.equal((await admin(`/jobs/${job.id}/publish`, 'POST', { candidates: ids.slice(0, 5) })).status, 200);
+    // Plano B: sem chave do Gemini, a relação local sugere as equivalências e analisa o perfil.
+    const terms = (await admin(`/jobs/${job.id}/ai/suggest`, 'POST')).data;
+    assert.equal(terms.source, 'local');
+    assert.ok(terms.suggestions.some((t) => t.type === 'cargo' && t.alias === 'Balconista'));
+    let review = (await admin(`/jobs/${job.id}/review`)).data;
+    assert.equal(review.slots, 5);
+    assert.equal(review.list.length, 7);
+    assert.ok(!('phone' in review.list[0].profile), 'a triagem não expõe o telefone');
+    const fit = (await admin(`/jobs/${job.id}/analysis/${review.list[0].id}`, 'POST')).data;
+    assert.equal(fit.source, 'local');
+    assert.match(fit.competencias, /Atende às competências obrigatórias: Atendimento/);
+    const ids = review.list.map((c) => c.id);
+    assert.equal((await admin(`/jobs/${job.id}/publish`, 'POST', { candidates: ids.slice(0, 6), version: terms.version })).status, 400,
+      'a lista tem no máximo 5 perfis');
+    assert.equal((await admin(`/jobs/${job.id}/publish`, 'POST', { candidates: ids.slice(0, 5), version: terms.version })).status, 200);
 
     // Antes do aceite a empresa não vê o contato.
     let list = (await company(`/jobs/${job.id}/shortlist`)).data;
     assert.equal(list.length, 5);
     assert.ok(list.every((c) => !c.phone && !c.email && !c.profile.phone));
+    assert.equal(list.find((c) => c.id === candidates[0].id).profile.about, 'Gosto de lidar com o público.');
     assert.match((await company('/notices')).data[0].message, /lista da vaga Atendente está pronta/);
+    assert.equal((await company(`/jobs/${job.id}/reopen`, 'POST')).status, 409,
+      'com 5 perfis ativos não há vaga para substitutos');
 
     const first = candidates.find((c) => c.id === list[0].id);
     const second = candidates.find((c) => c.id === list[1].id);
@@ -146,17 +164,20 @@ test('vaga: lista com pelo menos 5 perfis, convite, aceite e contato liberado', 
     assert.deepEqual(list[2], { id: third.id, position: 3, available: false });
     assert.match((await company('/notices')).data[0].message, /não está mais disponível/);
 
-    // Novos perfis: os não convidados saem, os convidados ficam e a triagem recomeça sem repetir ninguém.
+    // A empresa recusa um perfil não convidado; convidados não podem ser recusados.
+    assert.equal((await company(`/jobs/${job.id}/reject`, 'POST', { candidate: first.id })).status, 409);
+    assert.equal((await company(`/jobs/${job.id}/reject`, 'POST', { candidate: list[3].id })).status, 200);
+    assert.equal((await company(`/jobs/${job.id}/invite`, 'POST', { candidate: list[3].id })).status, 409);
+
+    // Substitutos: recusado, convite recusado e autorização retirada liberam 3 vagas.
     assert.equal((await company(`/jobs/${job.id}/reopen`, 'POST')).status, 200);
+    review = (await admin(`/jobs/${job.id}/review`)).data;
+    assert.equal(review.slots, 3);
+    assert.equal(review.list.length, 2, 'só os perfis que ainda não estiveram na lista');
+    assert.equal((await admin(`/jobs/${job.id}/publish`, 'POST', { candidates: review.list.map((c) => c.id), version: terms.version })).status, 200);
     list = (await company(`/jobs/${job.id}/shortlist`)).data;
-    assert.deepEqual(list.map((c) => c.id), [first.id, second.id]);
-    const again = (await admin(`/jobs/${job.id}/review`)).data;
-    assert.equal(again.length, 4, '7 perfis - 2 mantidos - 1 sem autorização');
-    assert.equal((await admin(`/jobs/${job.id}/publish`, 'POST', { candidates: again.slice(0, 3).map((c) => c.id) })).status, 400,
-      'com menos de 5 compatíveis, a lista precisa incluir todos');
-    assert.equal((await admin(`/jobs/${job.id}/publish`, 'POST', { candidates: again.map((c) => c.id) })).status, 200);
-    list = (await company(`/jobs/${job.id}/shortlist`)).data;
-    assert.deepEqual(list.map((c) => c.position), [1, 2, 3, 4, 5, 6]);
+    assert.deepEqual(list.map((c) => c.position), [1, 2, 3, 4, 5, 6, 7]);
+    assert.equal(list[3].rejected_at != null, true);
   } finally {
     await new Promise((resolve) => server.close(resolve));
     await pool.end();

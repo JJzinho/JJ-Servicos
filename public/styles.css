@@ -685,3 +685,7 @@ dt {
   justify-content: flex-end;
   gap: 10px;
 }
+.hint {
+  color: var(--muted);
+  font-size: 0.9em;
+}

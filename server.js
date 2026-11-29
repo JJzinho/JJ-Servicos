@@ -2,12 +2,8 @@ import { lookupCep } from './server/address.js';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { fileURLToPath } from 'node:url';
-import {
-  interpretFit,
-  suggestTerms,
-  approveTerms,
-  GeminiUnavailable,
-} from './server/gemini.js';
+import { approveTerms, GeminiUnavailable } from './server/gemini.js';
+import { analysis, equivalences } from './server/equivalencias.js';
 import { pool, transaction } from './server/db.js';
 import {
   allow,
@@ -270,6 +266,17 @@ api.post('/jobs/:id/interest', allow('candidate'), async (req, res) => {
   });
   res.json({ ok: true });
 });
+// A lista tem no máximo cinco perfis ativos. Perfis recusados pela empresa,
+// que recusaram o convite ou retiraram a autorização liberam vaga para substitutos.
+async function openSlots(db, jobId) {
+  const { rows } = await db.query(
+    `SELECT count(*)::int AS active FROM jj.selections s JOIN jj.accounts a ON a.id=s.candidate_id
+    WHERE s.job_id=$1 AND s.rejected_at IS NULL AND s.response IS DISTINCT FROM 'declined'
+    AND a.consent_at IS NOT NULL`,
+    [jobId],
+  );
+  return Math.max(0, listSize.max - rows[0].active);
+}
 // Perfis já enviados em rodadas anteriores desta vaga ficam fora da nova triagem.
 async function ranking(db, job, ids) {
   const { rows } = await db.query(
@@ -311,7 +318,7 @@ api.get('/jobs/:id/review', allow('admin'), async (req, res) => {
   const job = await jobFor(pool, req.params.id, req.user);
   if (job.status !== 'triagem')
     fail(409, 'A triagem desta vaga já foi concluída.');
-  res.json(await ranking(pool, job));
+  res.json({ slots: await openSlots(pool, job.id), list: await ranking(pool, job) });
 });
 const geminiLimit = rateLimit({
   windowMs: 60000,
@@ -338,7 +345,7 @@ api.post(
       fail(409, 'Já existe uma consulta em andamento para esta vaga.');
     let suggestions;
     try {
-      suggestions = await suggestTerms(job);
+      suggestions = await equivalences(job);
     } catch (error) {
       await pool.query('UPDATE jj.jobs SET ai_pending_at=NULL WHERE id=$1', [job.id]);
       throw error;
@@ -373,7 +380,7 @@ api.post('/jobs/:id/publish', allow('admin'), async (req, res) => {
     ids.some((id) => !uuid.test(id)) ||
     new Set(ids).size !== ids.length
   ) {
-    fail(400, `Selecione de ${listSize.min} a ${listSize.max} perfis diferentes.`);
+    fail(400, `Selecione de 1 a ${listSize.max} perfis diferentes.`);
   }
   await transaction(async (db) => {
     const job = await jobFor(db, req.params.id, req.user, true);
@@ -384,15 +391,13 @@ api.post('/jobs/:id/publish', allow('admin'), async (req, res) => {
         409,
         'As equivalências mudaram. Atualize a lista antes de enviá-la.',
       );
-    // Pelo menos cinco perfis. Com menos compatíveis, a lista precisa incluir todos eles.
-    const available = (await ranking(db, job)).length;
-    const minimum = Math.min(listSize.min, available);
-    if (ids.length < minimum)
+    const slots = await openSlots(db, job.id);
+    if (ids.length > slots)
       fail(
         400,
-        available < listSize.min
-          ? `Há ${available} perfil(is) compatível(is). Inclua todos na lista.`
-          : `Selecione pelo menos ${listSize.min} perfis.`,
+        slots
+          ? `A lista comporta mais ${slots} perfil(is).`
+          : 'A lista desta vaga já tem cinco perfis ativos.',
       );
     const list = await ranking(db, job, ids);
     if (list.length !== ids.length)
@@ -443,7 +448,7 @@ api.get('/jobs/:id/shortlist', allow('company', 'admin'), async (req, res) => {
   const { rows } = await pool.query(
     `SELECT a.id,a.name,a.email,a.profile,a.consent_at IS NOT NULL AS available,
     s.position,s.stage,s.score,s.ai_evidence AS evidence,s.match_facts AS facts,
-    s.invited_at,s.response,s.responded_at
+    s.invited_at,s.response,s.responded_at,s.rejected_at
     FROM jj.selections s JOIN jj.accounts a ON a.id=s.candidate_id
     WHERE s.job_id=$1 ORDER BY s.position`,
     [job.id],
@@ -483,7 +488,7 @@ api.post(
       facts = rows[0]?.match_facts;
     }
     if (!facts) fail(404, 'Dados de compatibilidade indisponíveis.');
-    res.json(await interpretFit(facts));
+    res.json(await analysis(facts));
   },
 );
 api.put('/jobs/:id/stage', allow('company'), async (req, res) => {
@@ -525,7 +530,8 @@ api.post('/jobs/:id/invite', allow('company'), async (req, res) => {
     const { rows } = await db.query(
       `UPDATE jj.selections s SET invited_at=now() FROM jj.accounts a
       WHERE a.id=s.candidate_id AND s.job_id=$1 AND s.candidate_id=$2
-      AND a.consent_at IS NOT NULL AND s.invited_at IS NULL RETURNING s.candidate_id`,
+      AND a.consent_at IS NOT NULL AND s.invited_at IS NULL AND s.rejected_at IS NULL
+      RETURNING s.candidate_id`,
       [job.id, candidate],
     );
     if (!rows.length)
@@ -563,22 +569,36 @@ api.post('/jobs/:id/respond', allow('candidate'), async (req, res) => {
   });
   res.json({ ok: true });
 });
-// A empresa pede mais perfis. Os não convidados saem da lista e a vaga volta à triagem.
+// A empresa recusa um perfil que ainda não foi convidado. A vaga na lista fica livre.
+api.post('/jobs/:id/reject', allow('company'), async (req, res) => {
+  const candidate = candidateOf(req.body);
+  await transaction(async (db) => {
+    const job = await jobFor(db, req.params.id, req.user, true);
+    requireOpen(job);
+    const { rows } = await db.query(
+      `UPDATE jj.selections SET rejected_at=now(), stage='Não selecionado'
+      WHERE job_id=$1 AND candidate_id=$2 AND invited_at IS NULL AND rejected_at IS NULL
+      RETURNING candidate_id`,
+      [job.id, candidate],
+    );
+    if (!rows.length)
+      fail(409, 'Só é possível recusar perfis que ainda não receberam convite.');
+    await notify(
+      db,
+      candidate,
+      `Seu perfil não seguiu no processo da vaga ${job.title} em ${job.company}.`,
+    );
+  });
+  res.json({ ok: true });
+});
+// A empresa pede substitutos para as vagas livres da lista. A vaga volta à triagem.
 api.post('/jobs/:id/reopen', allow('company'), async (req, res) => {
   await transaction(async (db) => {
     const job = await jobFor(db, req.params.id, req.user, true);
     if (job.status !== 'sent')
       fail(409, 'Só é possível pedir novos perfis depois do envio da lista.');
-    const { rows } = await db.query(
-      'DELETE FROM jj.selections WHERE job_id=$1 AND invited_at IS NULL RETURNING candidate_id',
-      [job.id],
-    );
-    for (const { candidate_id } of rows)
-      await notify(
-        db,
-        candidate_id,
-        `Seu perfil não seguiu no processo da vaga ${job.title} em ${job.company}.`,
-      );
+    if (!(await openSlots(db, job.id)))
+      fail(409, 'Recuse um perfil antes de pedir um substituto. A lista tem no máximo cinco perfis.');
     await db.query("UPDATE jj.jobs SET status='triagem' WHERE id=$1", [job.id]);
   });
   res.json({ ok: true });
