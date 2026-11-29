@@ -184,11 +184,12 @@ export function companySettingsData(body) {
     notes: field(body?.notes ?? '', 'informações adicionais', 2400, false),
   };
 }
+export const listSize = { min: 5, max: 10 };
+// Sem o telefone: o contato só é liberado depois que o candidato aceita o convite.
 export function publicProfile(p) {
-  const { city, phone, school, availability, hard, soft } = p;
+  const { city, school, availability, hard, soft } = p;
   return {
     city,
-    phone,
     school,
     availability,
     hard,

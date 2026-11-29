@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS jj.interests (
 CREATE TABLE IF NOT EXISTS jj.selections (
   job_id uuid NOT NULL REFERENCES jj.jobs ON DELETE CASCADE,
   candidate_id uuid NOT NULL REFERENCES jj.accounts ON DELETE CASCADE,
-  position smallint NOT NULL CHECK (position BETWEEN 1 AND 5),
+  position smallint NOT NULL CHECK (position >= 1),
   score smallint NOT NULL CHECK (score BETWEEN 0 AND 100),
   stage text NOT NULL DEFAULT 'Pré-selecionado' CHECK (stage IN ('Pré-selecionado','Entrevista','Contratado','Não selecionado')),
   PRIMARY KEY (job_id, candidate_id),
@@ -48,12 +48,19 @@ CREATE INDEX IF NOT EXISTS selections_candidate ON jj.selections(candidate_id);
 
 CREATE TABLE IF NOT EXISTS jj.notices (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  candidate_id uuid NOT NULL REFERENCES jj.accounts ON DELETE CASCADE,
+  account_id uuid NOT NULL REFERENCES jj.accounts ON DELETE CASCADE,
   message text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   read_at timestamptz
 );
-CREATE INDEX IF NOT EXISTS notices_candidate ON jj.notices(candidate_id, created_at DESC);
+-- Os avisos passaram a atender candidatos e empresas.
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+    WHERE table_schema='jj' AND table_name='notices' AND column_name='candidate_id') THEN
+    ALTER TABLE jj.notices RENAME COLUMN candidate_id TO account_id;
+  END IF;
+END $$;
+CREATE INDEX IF NOT EXISTS notices_candidate ON jj.notices(account_id, created_at DESC);
 
 -- Compatível com instalações anteriores. As listas já enviadas mantêm suas notas.
 ALTER TABLE jj.jobs ADD COLUMN IF NOT EXISTS ai_match jsonb;
@@ -62,3 +69,16 @@ ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS ai_evidence jsonb NOT NULL DE
 CREATE UNIQUE INDEX IF NOT EXISTS accounts_candidate_cpf
   ON jj.accounts ((profile->>'cpf')) WHERE role='candidate' AND profile ? 'cpf';
 ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS match_facts jsonb;
+
+-- Lista com pelo menos cinco perfis e novas rodadas de triagem na mesma vaga.
+ALTER TABLE jj.selections DROP CONSTRAINT IF EXISTS selections_position_check;
+ALTER TABLE jj.selections ADD CONSTRAINT selections_position_check CHECK (position >= 1);
+-- Convite da empresa e resposta do candidato. O contato só é liberado após o aceite.
+ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS invited_at timestamptz;
+ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS response text;
+ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS responded_at timestamptz;
+ALTER TABLE jj.selections DROP CONSTRAINT IF EXISTS selections_response_check;
+ALTER TABLE jj.selections ADD CONSTRAINT selections_response_check
+  CHECK (response IN ('accepted','declined') AND invited_at IS NOT NULL OR response IS NULL);
+-- Marca uma consulta ao Gemini em andamento, válida entre instâncias do servidor.
+ALTER TABLE jj.jobs ADD COLUMN IF NOT EXISTS ai_pending_at timestamptz;

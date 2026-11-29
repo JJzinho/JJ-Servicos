@@ -66,9 +66,13 @@ Use **Salvar configurações** para registrar as alterações.
 
 1. **Candidato** — clique em **Cadastre-se**, selecione **Candidato** e informe nome, e-mail e senha. Em **Meu perfil**, preencha o CPF, telefone, formação, disponibilidade e endereço. Digite o CEP para buscar rua, bairro, cidade e UF. Complete o número e, se necessário, o complemento. Marque suas funções e clique no nome de cada uma para abrir os campos de anos e descrição. CPF, telefone e CEP são formatados durante a digitação. Marque as competências nas listas ou use **Adicionar** para incluir uma opção. Autorize a participação na triagem e salve. A autorização pode ser retirada no mesmo formulário. A exclusão da conta requer a senha.
 2. **Empresa** — após completar o cadastro, acesse **Abrir vaga** e defina a função, a jornada e as exigências. O formulário começa com o endereço da empresa e permite alterá-lo para outra unidade. A vaga entra em triagem. O candidato também pode registrar interesse pelo painel de vagas.
-3. **Equipe JJ** — entre pelo link **Acesso da equipe JJ**. Abra a vaga, confira o detalhamento das notas, revise a seleção e clique em **Enviar lista à empresa**. O sistema considera todo perfil autorizado e compatível, mesmo sem interesse registrado.
-4. **Empresa** — abra a vaga para ver os contatos dos perfis enviados, marcar entrevistas, registrar o resultado e encerrar o processo.
-5. **Candidato** — acompanhe as etapas em **Meus processos** e os retornos em **Avisos**. O envio da lista, a mudança de etapa e o encerramento geram avisos dentro do sistema.
+3. **Equipe JJ** — entre pelo link **Acesso da equipe JJ**. Abra a vaga, confira o detalhamento das notas, revise a seleção e clique em **Enviar lista à empresa**. A lista tem de 5 a 10 perfis. Se houver menos de 5 perfis compatíveis, ela precisa incluir todos. O sistema considera todo perfil autorizado e compatível, mesmo sem interesse registrado. Os perfis que registraram interesse aparecem identificados.
+4. **Empresa** — recebe um aviso quando a lista fica pronta. Na vaga, os perfis aparecem sem telefone e sem e-mail. Clique em **Enviar convite** nos candidatos que deseja chamar.
+5. **Candidato** — recebe o convite em **Avisos** e abre a vaga para **Aceitar convite** ou **Recusar**. Ao aceitar, o candidato vê o nome do responsável e o telefone da empresa, com atalhos para WhatsApp e ligação. A empresa passa a ver o telefone e o e-mail do candidato e é avisada da resposta.
+6. **Empresa** — conversa com o candidato pelo telefone, registra as etapas (entrevista, contratado ou não selecionado) dos candidatos que aceitaram e encerra o processo. Se a lista não for suficiente, **Pedir novos perfis** devolve a vaga à triagem. Os candidatos já convidados continuam na lista, os não convidados saem dela e a equipe JJ envia uma nova rodada sem repetir perfis.
+7. **Candidato** — acompanha as etapas em **Meus processos** e os retornos em **Avisos**.
+
+Se um candidato retirar a autorização ou excluir a conta, o perfil aparece como indisponível na lista e a empresa recebe um aviso.
 
 O acesso às vagas, processos e avisos é liberado após o cadastro completo. Candidatos e empresas cadastrados na versão anterior podem entrar para completar o perfil. A função e o resumo antigos aparecem no formulário. O consentimento para participar da triagem continua opcional. O complemento também é opcional.
 
@@ -137,6 +141,12 @@ O navegador envia JSON à API na mesma origem. O servidor identifica a conta pel
 ## Testes
 
 Execute `npm test` na raiz do projeto. A suíte em [test/](test/) verifica máscaras, validação dos cadastros e das configurações, filtros, pontuação e comportamento da integração com o Gemini. Esses testes rodam sem conexão com PostgreSQL e sem chave de IA.
+
+O teste do processo completo (`test/fluxo.test.js`) precisa de um PostgreSQL e só roda com `TEST_DATABASE_URL` definida. **Ele apaga os dados do schema `jj`**, então use um banco descartável:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://usuario:senha@localhost:5432/jj_test"; npm test
+```
 
 Para conferir o fluxo completo em uma base de teste, cadastre uma empresa com **Outro**, salve o ramo informado e reabra **Minha empresa**. Em **Configurações da empresa**, salve a quantidade de funcionários e os setores internos, recarregue a página e confira os valores. Em seguida, percorra o processo seletivo com um candidato que tenha autorizado a triagem e atenda aos requisitos da vaga.
 

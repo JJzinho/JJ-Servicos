@@ -664,3 +664,24 @@ dt {
     padding: 0 16px;
   }
 }
+.contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 10px 0;
+}
+.invite-state {
+  color: var(--teal);
+  font-weight: 650;
+}
+.person.unavailable {
+  color: var(--muted);
+  border-style: dashed;
+}
+.end {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 10px;
+}
