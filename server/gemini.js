@@ -82,10 +82,7 @@ async function generateJSON(
   }
 }
 
-export async function suggestTerms(job, options = {}) {
-  const model =
-    options.model ??
-    (process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite');
+export function jobTerms(job) {
   const { hard, soft, desiredExperience } = job.details;
   const skills = new Map([...hard, ...soft].map((s) => [normalize(s), s]));
   const terms = [...skills.values()].map((term) => ({
@@ -93,6 +90,14 @@ export async function suggestTerms(job, options = {}) {
     term,
   }));
   if (desiredExperience) terms.unshift({ type: 'cargo', term: job.title });
+  return terms;
+}
+
+export async function suggestTerms(job, options = {}) {
+  const model =
+    options.model ??
+    (process.env.GEMINI_MODEL?.trim() || 'gemini-3.1-flash-lite');
+  const terms = jobTerms(job);
   if (!terms.length)
     fail(
       422,

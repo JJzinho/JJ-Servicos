@@ -38,7 +38,7 @@ Importe o repositório usando a raiz do projeto (a pasta que contém `server.js`
 
 Em **Settings → Environment Variables**, configure `DATABASE_URL` com a URI do pooler Supabase para o ambiente que você vai publicar. Se o banco exigir o certificado, configure `PG_CA_PEM` com o conteúdo completo do arquivo do Supabase, incluindo as linhas BEGIN e END CERTIFICATE. O caminho de arquivo `PG_CA_FILE` é destinado à instalação local. Para ativar a IA, configure também `GEMINI_API_KEY` e, se necessário, `GEMINI_MODEL`.
 
-Após salvar as variáveis, publique um novo deploy. Para testar a ligação com a API, abra `/api/me` em uma janela anônima. A resposta esperada antes do login é HTTP 401 com a mensagem JSON “Entre para acessar o sistema.”. O primeiro login com uma conta existente confirma também a conexão com o banco.
+Após salvar as variáveis, publique um novo deploy. Na primeira requisição, o servidor cria ou atualiza as tabelas do schema `jj` sozinho, então não é preciso rodar `npm run db:setup` para publicar uma nova versão. Para testar a ligação com a API, abra `/api/me` em uma janela anônima. A resposta esperada antes do login é HTTP 401 com a mensagem JSON “Entre para acessar o sistema.”. O primeiro login com uma conta existente confirma também a conexão com o banco.
 
 ## Cadastro e configurações da empresa
 
@@ -64,15 +64,21 @@ Use **Salvar configurações** para registrar as alterações.
 
 ## Percorrer um processo seletivo
 
-1. **Candidato** — clique em **Cadastre-se**, selecione **Candidato** e informe nome, e-mail e senha. Em **Meu perfil**, preencha o CPF, telefone, formação, disponibilidade e endereço. Digite o CEP para buscar rua, bairro, cidade e UF. Complete o número e, se necessário, o complemento. Marque suas funções e clique no nome de cada uma para abrir os campos de anos e descrição. CPF, telefone e CEP são formatados durante a digitação. Marque as competências nas listas ou use **Adicionar** para incluir uma opção. Autorize a participação na triagem e salve. A autorização pode ser retirada no mesmo formulário. A exclusão da conta requer a senha.
+1. **Candidato** — clique em **Cadastre-se**, selecione **Candidato** e informe nome, e-mail e senha. Em **Meu perfil**, preencha o CPF, telefone, formação, disponibilidade e endereço. Digite o CEP para buscar rua, bairro, cidade e UF. Complete o número e, se necessário, o complemento. Marque suas funções e clique no nome de cada uma para abrir os campos de anos e descrição. CPF, telefone e CEP são formatados durante a digitação. Marque as competências nas listas ou use **Adicionar** para incluir uma opção. Se quiser, use **Descreva mais sobre você** para contar objetivos, cursos ou trabalhos informais. A empresa lê esse texto junto com o perfil. Autorize a participação na triagem e salve. A autorização pode ser retirada no mesmo formulário. A exclusão da conta requer a senha.
 2. **Empresa** — após completar o cadastro, acesse **Abrir vaga** e defina a função, a jornada e as exigências. O formulário começa com o endereço da empresa e permite alterá-lo para outra unidade. A vaga entra em triagem. O candidato também pode registrar interesse pelo painel de vagas.
-3. **Equipe JJ** — entre pelo link **Acesso da equipe JJ**. Abra a vaga, confira o detalhamento das notas, revise a seleção e clique em **Enviar lista à empresa**. O sistema considera todo perfil autorizado e compatível, mesmo sem interesse registrado.
-4. **Empresa** — abra a vaga para ver os contatos dos perfis enviados, marcar entrevistas, registrar o resultado e encerrar o processo.
-5. **Candidato** — acompanhe as etapas em **Meus processos** e os retornos em **Avisos**. O envio da lista, a mudança de etapa e o encerramento geram avisos dentro do sistema.
+3. **Equipe JJ** — entre pelo link **Acesso da equipe JJ**. Abra a vaga, confira o detalhamento das notas, revise a seleção e clique em **Enviar lista à empresa**. A lista tem no máximo 5 perfis. O sistema considera todo perfil autorizado e compatível, mesmo sem interesse registrado. Os perfis que registraram interesse aparecem identificados.
+4. **Empresa** — recebe um aviso quando a lista fica pronta. Na vaga, os perfis aparecem sem telefone e sem e-mail. Clique em **Enviar convite** nos candidatos que deseja chamar ou em **Recusar perfil** nos que não interessam.
+5. **Candidato** — recebe o convite em **Avisos** e abre a vaga para **Aceitar convite** ou **Recusar**. Ao aceitar, o candidato vê o nome do responsável e o telefone da empresa, com atalhos para WhatsApp e ligação. A empresa passa a ver o telefone e o e-mail do candidato e é avisada da resposta.
+6. **Empresa** — conversa com o candidato pelo telefone, registra as etapas (entrevista, contratado ou não selecionado) dos candidatos que aceitaram e encerra o processo. Perfis recusados pela empresa, convites recusados e autorizações retiradas liberam espaço na lista. **Pedir substituto(s)** devolve a vaga à triagem, e a equipe JJ completa a lista até 5 perfis ativos sem repetir candidatos.
+7. **Candidato** — acompanha as etapas em **Meus processos** e os retornos em **Avisos**.
+
+Se um candidato retirar a autorização ou excluir a conta, o perfil aparece como indisponível na lista e a empresa recebe um aviso.
 
 O acesso às vagas, processos e avisos é liberado após o cadastro completo. Candidatos e empresas cadastrados na versão anterior podem entrar para completar o perfil. A função e o resumo antigos aparecem no formulário. O consentimento para participar da triagem continua opcional. O complemento também é opcional.
 
 ## Recomendar perfis com Gemini
+
+O Gemini é opcional. A triagem não depende dele: o botão **Buscar equivalências** sempre usa a relação de cargos e competências da JJ, definida em [server/equivalencias.js](server/equivalencias.js), e acrescenta as sugestões do Gemini quando ele responde. Sem chave, com a cota esgotada ou com o serviço fora do ar, as sugestões vêm só da relação local, e a análise de habilidades e distância passa a ser feita por regras. Para ampliar a relação, acrescente nomes aos grupos desse arquivo.
 
 Crie uma chave em um projeto do **Google AI Studio no nível gratuito** e configure o arquivo `.env`. A cota depende do modelo e do projeto. [Criar chave](https://aistudio.google.com/apikey) · [Preços e cota gratuita](https://ai.google.dev/gemini-api/docs/pricing) · [Limites](https://ai.google.dev/gemini-api/docs/rate-limits)
 
@@ -119,7 +125,7 @@ Experiência ou competências desejáveis sem exigência recebem a pontuação m
 | [server.js](server.js) e [server/auth.js](server/auth.js) | Rotas sob `/api`, controle de acesso, sessões e entrega do frontend. |
 | [server/domain.js](server/domain.js) | Validação de perfis, configurações e vagas, critérios de elegibilidade e cálculo da nota. |
 | [server/address.js](server/address.js) e [server/gemini.js](server/gemini.js) | Consulta de CEP, cálculo de distância e integração com o Gemini. |
-| [server/db.js](server/db.js), [db/schema.sql](db/schema.sql) e [scripts/](scripts/) | Conexões e transações PostgreSQL, estrutura do banco, preparação da base e criação de administradores. |
+| [server/db.js](server/db.js), [server/schema.js](server/schema.js) e [scripts/](scripts/) | Conexões e transações PostgreSQL, estrutura do banco, preparação da base e criação de administradores. |
 
 ### Como os dados são gravados
 
@@ -137,6 +143,12 @@ O navegador envia JSON à API na mesma origem. O servidor identifica a conta pel
 ## Testes
 
 Execute `npm test` na raiz do projeto. A suíte em [test/](test/) verifica máscaras, validação dos cadastros e das configurações, filtros, pontuação e comportamento da integração com o Gemini. Esses testes rodam sem conexão com PostgreSQL e sem chave de IA.
+
+O teste do processo completo (`test/fluxo.test.js`) precisa de um PostgreSQL e só roda com `TEST_DATABASE_URL` definida. **Ele apaga os dados do schema `jj`**, então use um banco descartável:
+
+```powershell
+$env:TEST_DATABASE_URL = "postgresql://usuario:senha@localhost:5432/jj_test"; npm test
+```
 
 Para conferir o fluxo completo em uma base de teste, cadastre uma empresa com **Outro**, salve o ramo informado e reabra **Minha empresa**. Em **Configurações da empresa**, salve a quantidade de funcionários e os setores internos, recarregue a página e confira os valores. Em seguida, percorra o processo seletivo com um candidato que tenha autorizado a triagem e atenda aos requisitos da vaga.
 

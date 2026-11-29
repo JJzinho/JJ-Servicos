@@ -128,6 +128,20 @@ const link = (path, text, kind = 'outline') =>
   `<a class="${kind}" href="#${path}">${text}</a>`;
 const badge = (status) =>
   `<span class="badge ${status}">${statusName[status]}</span>`;
+const listMax = 5;
+// Links de contato direto. Números com 10 ou 11 dígitos recebem o código do Brasil.
+function contactLinks(phone, email) {
+  const digits = String(phone || '').replace(/\D/g, '');
+  const intl = digits.length <= 11 ? '55' + digits : digits;
+  return `<div class="contact">${phone ? `<a class="primary" href="https://wa.me/${intl}" target="_blank" rel="noopener noreferrer">Conversar no WhatsApp</a><a class="outline" href="tel:+${intl}">Ligar · ${esc(phone)}</a>` : ''}${email ? `<a class="inline" href="mailto:${esc(email)}">${esc(email)}</a>` : ''}</div>`;
+}
+function inviteState(c) {
+  if (c.rejected_at) return 'Perfil recusado pela empresa';
+  if (c.response === 'accepted') return 'Convite aceito em ' + date(c.responded_at);
+  if (c.response === 'declined') return 'Convite recusado';
+  if (c.invited_at) return 'Convite enviado em ' + date(c.invited_at) + ' · aguardando resposta';
+  return 'Ainda não convidado';
+}
 function authPage() {
   const register = route() === 'cadastro';
   if (register && access === 'admin') access = 'candidate';
@@ -164,6 +178,7 @@ const menu = {
     ['nova', 'Abrir vaga', 'plus'],
     ['perfil', 'Minha empresa', 'building'],
     ['configuracoes', 'Configurações da empresa', 'layout'],
+    ['avisos', 'Avisos', 'bell'],
   ],
   admin: [
     ['inicio', 'Painel', 'layout'],
@@ -219,7 +234,10 @@ function profilePage() {
     ${
       company
         ? `<section class="sheet profile-section"><h2>Dados do empresário</h2><div class="form-grid">${input('Nome completo', 'contact', p.contact, { extra: 'autocomplete="name"' })}${phoneField}</div></section>`
-        : `<section class="sheet profile-section"><h2>Perfil profissional</h2><div class="form-grid">${select('Formação', 'school', schools, p.school)}${select('Disponibilidade', 'availability', shifts, p.availability)}</div>` + referenceRoles(roles) +
+        : `<section class="sheet profile-section"><h2>Perfil profissional</h2><div class="form-grid">${select('Formação', 'school', schools, p.school)}${select('Disponibilidade', 'availability', shifts, p.availability)}</div>` +
+          area('Descreva mais sobre você (opcional)', 'about', p.about, 2400) +
+          '<small>Conte o que não coube nos outros campos: objetivos, cursos, trabalhos informais, como você se descreve. A empresa lê este texto junto com o seu perfil.</small>' +
+          referenceRoles(roles) +
           '</section><section class="sheet profile-section"><h2>Competências</h2>' +
           checklist('Competências técnicas', 'hard', catalog.hard, p.hard) +
           checklist(
@@ -228,7 +246,7 @@ function profilePage() {
             catalog.soft,
             p.soft,
           ) +
-          `</section><section class="sheet profile-section"><h2>Autorização para triagem</h2><label class="check"><input type="checkbox" name="consent" ${user.consent_at ? 'checked' : ''}><span>Autorizo a JJ Serviços a incluir meu perfil na triagem e compartilhar meus dados profissionais e de contato com as empresas para cujas vagas eu for selecionado. A análise com IA usa competências da vaga e a distância aproximada entre os CEPs.</span></label></section>`
+          `</section><section class="sheet profile-section"><h2>Autorização para triagem</h2><label class="check"><input type="checkbox" name="consent" ${user.consent_at ? 'checked' : ''}><span>Autorizo a JJ Serviços a incluir meu perfil na triagem e compartilhar meus dados profissionais com as empresas para cujas vagas eu for indicado. Meu telefone e meu e-mail só são liberados para a empresa quando eu aceitar um convite. A análise com IA usa competências da vaga e a distância aproximada entre os CEPs.</span></label></section>`
     }
     ${submit('Salvar cadastro')}</form>${company ? '' : `<details class="danger"><summary>Excluir minha conta</summary><form id="delete"><p>A exclusão remove seu perfil, suas participações e seus avisos.</p>${input('Confirme sua senha', 'password', '', { type: 'password', max: 128 })}${submit('Excluir definitivamente')}</form></details>`}`
   );
@@ -294,8 +312,10 @@ function overview(jobs) {
         ['Vagas abertas', active],
         ['Meus processos', processes.length],
         [
-          'Entrevistas',
-          processes.filter((j) => j.stage === 'Entrevista').length,
+          'Convites pendentes',
+          processes.filter(
+            (j) => j.invited_at && !j.response && j.status !== 'closed',
+          ).length,
         ],
       ]
     : [
@@ -335,25 +355,31 @@ function aiPanel(job) {
     !job.details.soft.length
   )
     return '';
-  const heading = '<h3>Equivalências com Gemini</h3>';
+  const heading = '<h3>Equivalências de cargos e competências</h3>';
   const state = job.ai_match;
   if (!state)
-    return `<form class="sheet" id="ai-generate">${heading}<p>O Gemini consulta o vocabulário da vaga. Revise os sinônimos sugeridos antes de calcular as recomendações.</p>${submit('Consultar Gemini')}</form>`;
+    return `<form class="sheet" id="ai-generate">${heading}<p>Busca nomes equivalentes para o cargo e as competências da vaga, como “Caixa” para “Operador de caixa”. Usa a relação da JJ e, se estiver disponível, o Gemini. Revise as sugestões antes de recalcular as notas.</p>${submit('Buscar equivalências')}</form>`;
+  const origin =
+    state.source === 'local'
+      ? `<p class="hint">Sugestões da relação da JJ. ${esc(state.warning || '')}</p>`
+      : state.source === 'gemini'
+        ? '<p class="hint">Sugestões da relação da JJ e do Gemini.</p>'
+        : '';
   if (!state.suggestions.length)
-    return `<div class="sheet">${heading}<p>O Gemini não encontrou equivalências claras. Revise os perfis pela pontuação original.</p></div>`;
+    return `<div class="sheet">${heading}${origin}<p>Nenhuma equivalência encontrada. Revise os perfis pela pontuação original.</p></div>`;
   const choices = state.suggestions
     .map(
       (s, i) =>
         `<label class="check"><input type="checkbox" name="selected" value="${i}" ${state.approved.includes(i) ? 'checked' : ''}><span>${esc(s.term)} ⇄ ${esc(s.alias)} <small>(${esc(s.type)})</small></span></label>`,
     )
     .join('');
-  return `<form class="sheet" id="ai-terms" data-version="${esc(state.version)}">${heading}<p>Marque os termos que têm o mesmo significado nesta vaga. Ao aplicar, os perfis serão reordenados e os cinco primeiros ficarão marcados para sua revisão.</p>${choices}${submit('Aplicar e recomendar perfis')}</form>`;
+  return `<form class="sheet" id="ai-terms" data-version="${esc(state.version)}">${heading}${origin}<p>Marque os termos que têm o mesmo significado nesta vaga. Ao aplicar, os perfis serão reordenados e os mais bem pontuados ficarão marcados para sua revisão.</p>${choices}${submit('Aplicar e recomendar perfis')}</form>`;
 }
 function matchEvidence(evidence) {
   if (!evidence?.length) return '';
   return `<div><strong>Equivalências que contribuíram para a nota</strong><ul>${evidence.map(({ term, alias }) => `<li>Vaga: ${esc(term)} · Perfil: ${esc(alias)}</li>`).join('')}</ul></div>`;
 }
-function cards(list, job, review) {
+function cards(list, job, review, slots = listMax) {
   if (!list.length)
     return empty(
       review ? 'Nenhum perfil compatível' : 'A lista está vazia',
@@ -362,30 +388,58 @@ function cards(list, job, review) {
         : 'Os perfis disponíveis aparecerão após a revisão da equipe.',
     );
   return list
-    .map(
-      (
-        c,
-        index,
-      ) => `<article class="person"><div class="person-head"><div><h3>${esc(c.name)}</h3><small>${esc(c.profile.city)}</small></div><span class="score">${c.score}/100</span></div>
+    .map((c, index) =>
+      c.available === false
+        ? `<article class="person unavailable"><h3>Perfil indisponível</h3><p>O candidato retirou a autorização para participar da triagem. Os dados dele não são mais exibidos.</p></article>`
+        : `<article class="person"><div class="person-head"><div><h3>${esc(c.name)}</h3><small>${esc(c.profile.city)}${c.interested ? ' · Registrou interesse na vaga' : ''}</small></div><span class="score">${c.score}/100</span></div>
     <p>${esc(c.profile.school)} · ${esc(c.profile.availability)}</p>
+    ${c.profile.about ? `<div><strong>Sobre o candidato</strong><p class="prose">${esc(c.profile.about)}</p></div>` : ''}
     <div class="tags">${[...c.profile.hard, ...c.profile.soft].map((t) => `<span>${esc(t)}</span>`).join('')}</div>
     ${matchEvidence(c.evidence)}
     ${c.profile.roles.map((r) => `<div><strong>${esc(r.title)} · ${esc(r.years)} ano(s)</strong><p class="prose">${esc(r.summary)}</p></div>`).join('')}
     ${
       c.facts
         ? `<p><strong>Distância até a vaga</strong> · ${c.facts.km == null ? 'Sem coordenadas suficientes' : Number(c.facts.km).toLocaleString('pt-BR') + ' km em linha reta (aprox. pelos CEPs)'}</p>
-      <div><button class="outline" type="button" data-analysis="${esc(c.id)}">Analisar habilidades e distância com IA</button><p class="analysis-result" role="status"></p></div>`
+      <div><button class="outline" type="button" data-analysis="${esc(c.id)}">Analisar habilidades e distância</button><p class="analysis-result" role="status"></p></div>`
         : ''
     }
     ${
       review
         ? `<small>Experiência ${c.parts.experience}/40 · Competências ${c.parts.skills}/25 · Região ${c.parts.region}/25 · Disponibilidade ${c.parts.availability}/10</small>
-      <label class="check"><input type="checkbox" name="candidates" value="${c.id}" ${index < 5 ? 'checked' : ''}>Incluir na lista</label>`
-        : `<p>${esc(c.email)} · ${esc(c.profile.phone)}</p>${job.status !== 'closed' && user.role === 'company' ? `<form class="stage-form" data-candidate="${c.id}">${select('Etapa', 'stage', stages, c.stage)}<button class="outline">Salvar etapa</button>${note}</form>` : `<strong>${esc(c.stage)}</strong>`}`
+      <label class="check"><input type="checkbox" name="candidates" value="${c.id}" ${index < slots ? 'checked' : ''}>Incluir na lista</label>`
+        : participant(c, job)
     }
     </article>`,
     )
     .join('');
+}
+function participant(c, job) {
+  const open = job.status !== 'closed',
+    company = user.role === 'company';
+  let html = `<p class="invite-state">${esc(inviteState(c))}</p>`;
+  if (c.phone || c.email) html += contactLinks(c.phone, c.email);
+  if (company && open && !c.invited_at && !c.rejected_at)
+    html += `<div class="contact"><button class="primary" type="button" data-action="invite" data-candidate="${esc(c.id)}">Enviar convite</button><button class="outline" type="button" data-action="reject" data-candidate="${esc(c.id)}">Recusar perfil</button></div>`;
+  if (c.response === 'accepted')
+    html +=
+      company && open
+        ? `<form class="stage-form" data-candidate="${esc(c.id)}">${select('Etapa', 'stage', stages, c.stage)}<button class="outline">Salvar etapa</button>${note}</form>`
+        : `<strong>${esc(c.stage)}</strong>`;
+  return html;
+}
+function candidateStatus(job) {
+  if (job.response === 'accepted')
+    return `<div class="callout"><div><strong>Você aceitou o convite · Etapa: ${esc(job.stage)}</strong><p>Fale com ${esc(job.company_contact?.name || job.company)} pelo telefone da empresa.</p></div></div>${contactLinks(job.company_contact?.phone)}`;
+  if (job.response === 'declined')
+    return '<p class="callout">Você recusou o convite para esta vaga.</p>';
+  if (job.invited_at)
+    return job.status === 'closed'
+      ? '<p class="callout">O processo foi encerrado antes da sua resposta.</p>'
+      : `<div class="callout"><div><strong>${esc(job.company)} convidou você para esta vaga</strong><p>Ao aceitar, a empresa recebe seu telefone e seu e-mail, e você recebe o telefone da empresa.</p></div></div>
+      <div class="contact"><button class="primary" data-action="accept">Aceitar convite</button><button class="outline" data-action="decline">Recusar</button></div>`;
+  if (job.stage)
+    return '<p class="callout">Seu perfil foi indicado à empresa. Aguarde um convite.</p>';
+  return '';
 }
 async function jobPage(job) {
   const d = job.details,
@@ -426,7 +480,7 @@ async function jobPage(job) {
     return (
       html +
       (job.stage
-        ? `<p class="callout">Sua etapa: ${esc(job.stage)}</p>`
+        ? candidateStatus(job)
         : job.interested
           ? '<p class="callout">Seu interesse foi registrado.</p>'
           : job.status !== 'triagem'
@@ -436,21 +490,36 @@ async function jobPage(job) {
               : link('perfil', 'Completar perfil para participar'))
     );
   const review = admin && job.status === 'triagem';
-  const list = await api(
+  const data = await api(
     '/jobs/' + job.id + (review ? '/review' : '/shortlist'),
   );
+  const list = review ? data.list : data,
+    slots = review ? data.slots : 0;
+  const active = review
+    ? 0
+    : list.filter(
+        (c) => c.available !== false && !c.rejected_at && c.response !== 'declined',
+      ).length;
+  const intro =
+    review || admin
+      ? ''
+      : job.status === 'triagem'
+        ? `<p class="callout">A equipe JJ está selecionando até ${listMax} perfis compatíveis para esta vaga.</p>`
+        : job.status === 'sent'
+          ? '<p>Envie convites aos candidatos que deseja chamar. Quem aceitar libera o telefone e o e-mail, e passa a ver o telefone da empresa. Se não gostar de um perfil, recuse-o e peça um substituto à equipe JJ.</p>'
+          : '';
   html +=
     '<h2>' +
     (review ? 'Revisar perfis compatíveis' : 'Perfis enviados') +
-    '</h2>';
+    '</h2>' +
+    intro;
   if (review) html += aiPanel(job);
   html +=
     review && list.length
-      ? `<form id="review" data-version="${esc(job.ai_match?.version)}"><p>Escolha até cinco perfis para enviar à empresa.</p>${cards(list, job, true)}${submit('Enviar lista à empresa')}</form>`
+      ? `<form id="review" data-version="${esc(job.ai_match?.version)}"><p>${slots < listMax ? `A empresa pediu substitutos. Escolha até ${slots} perfil(is).` : `Escolha até ${listMax} perfis para enviar à empresa.`} Os mais bem pontuados já estão marcados.</p>${cards(list, job, true, slots)}${submit('Enviar lista à empresa')}</form>`
       : cards(list, job, review);
   if (!admin && job.status !== 'closed')
-    html +=
-      '<div class="end"><button class="outline" data-action="close">Encerrar vaga</button></div>';
+    html += `<div class="end">${job.status === 'sent' && active < listMax ? `<button class="outline" data-action="reopen">Pedir ${listMax - active} substituto(s)</button>` : ''}<button class="outline" data-action="close">Encerrar vaga</button></div>`;
   return html;
 }
 async function content() {
@@ -460,12 +529,14 @@ async function content() {
   if (path === 'perfil' && user.role !== 'admin') return profilePage();
   if (path === 'configuracoes' && user.role === 'company') return companySettings();
   if (path === 'nova' && user.role === 'company') return newJob();
-  if (path === 'avisos' && candidate) {
+  if (path === 'avisos' && user.role !== 'admin') {
     const notices = await api('/notices');
     return (
       heading(
         'Avisos',
-        'Atualizações dos seus processos seletivos.',
+        candidate
+          ? 'Atualizações dos seus processos seletivos.'
+          : 'Listas recebidas e respostas aos convites.',
         notices.some((n) => !n.read_at)
           ? '<button class="outline" data-action="read">Marcar todos como lidos</button>'
           : '',
@@ -479,7 +550,9 @@ async function content() {
             .join('')
         : empty(
             'Nenhum aviso',
-            'Você receberá um aviso quando seu perfil for enviado ou o processo mudar.',
+            candidate
+              ? 'Você receberá um aviso quando seu perfil for indicado, convidado ou o processo mudar.'
+              : 'Você receberá um aviso quando a lista chegar e quando um candidato responder ao convite.',
           ))
     );
   }
@@ -604,7 +677,7 @@ root.addEventListener('submit', async (event) => {
         version: form.dataset.version,
         selected: new FormData(form).getAll('selected').map(Number),
       });
-      toast('Recomendações atualizadas.');
+      toast('Notas recalculadas com as equivalências aprovadas.');
       await render();
     } else if (form.id === 'review') {
       await api('/jobs/' + id + '/publish', 'POST', {
@@ -662,6 +735,46 @@ root.addEventListener('click', async (event) => {
         await api('/jobs/' + id + '/interest', 'POST');
         toast('Interesse registrado.');
         break;
+      case 'invite':
+        await api('/jobs/' + id + '/invite', 'POST', {
+          candidate: button.dataset.candidate,
+        });
+        toast('Convite enviado ao candidato.');
+        break;
+      case 'accept':
+      case 'decline':
+        if (
+          button.dataset.action === 'decline' &&
+          !confirm('Recusar o convite para esta vaga?')
+        )
+          return;
+        await api('/jobs/' + id + '/respond', 'POST', {
+          accept: button.dataset.action === 'accept',
+        });
+        toast(
+          button.dataset.action === 'accept'
+            ? 'Convite aceito. O contato da empresa está liberado.'
+            : 'Convite recusado.',
+        );
+        break;
+      case 'reject':
+        if (!confirm('Recusar este perfil? Ele sai do processo desta vaga.'))
+          return;
+        await api('/jobs/' + id + '/reject', 'POST', {
+          candidate: button.dataset.candidate,
+        });
+        toast('Perfil recusado. Peça um substituto quando quiser.');
+        break;
+      case 'reopen':
+        if (
+          !confirm(
+            'Pedir substitutos? A vaga volta para a triagem da equipe JJ. Os perfis atuais continuam na lista.',
+          )
+        )
+          return;
+        await api('/jobs/' + id + '/reopen', 'POST');
+        toast('Pedido enviado à equipe JJ.');
+        break;
       case 'close':
         if (!confirm('Encerrar a vaga e avisar os participantes?')) return;
         await api('/jobs/' + id + '/close', 'POST');
@@ -690,13 +803,17 @@ root.addEventListener('click', async (event) => {
   if (!button) return;
   const result = button.nextElementSibling;
   button.disabled = true;
-  result.textContent = 'Consultando o Gemini…';
+  result.textContent = 'Analisando…';
   try {
     const report = await api(
       '/jobs/' + route().split('/')[1] + '/analysis/' + button.dataset.analysis,
       'POST',
     );
-    result.textContent = report.competencias + ' ' + report.proximidade;
+    result.textContent =
+      report.competencias +
+      ' ' +
+      report.proximidade +
+      (report.source === 'local' ? ' (Análise por regras: o Gemini não respondeu.)' : '');
     button.hidden = true;
   } catch (error) {
     result.textContent = error.message;
