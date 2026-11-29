@@ -653,11 +653,6 @@ app.use(express.static(root));
 app.use((err, req, res, next) => {
   if (err instanceof GeminiUnavailable)
     return res.status(503).json({ error: err.message });
-  if (err.code === '23505' && err.constraint === 'accounts_candidate_cpf')
-    return res.status(409).json({
-      error:
-        'Não foi possível salvar este CPF. Confira os dados ou entre na conta já cadastrada.',
-    });
   if (err.code === '23505')
     return res
       .status(409)

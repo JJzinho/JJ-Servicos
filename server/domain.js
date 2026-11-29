@@ -1,3 +1,4 @@
+import { localPhone } from '../public/ui/telefone.js';
 import { distanceKm } from './address.js';
 import { sectors } from '../public/ui/setores.js';
 export const schools = ['Fundamental', 'Médio', 'Técnico', 'Superior'];
@@ -83,16 +84,8 @@ export function addressData(body) {
 }
 function cpfNumber(value) {
   const digits = field(value, 'CPF', 14).replace(/[.\-]/g, '');
-  if (!/^\d{11}$/.test(digits) || /^(\d)\1+$/.test(digits))
-    fail(400, 'Confira o CPF informado.');
-  for (const length of [9, 10]) {
-    const sum = [...digits.slice(0, length)].reduce(
-      (total, n, i) => total + Number(n) * (length + 1 - i),
-      0,
-    );
-    if (((sum * 10) % 11) % 10 !== Number(digits[length]))
-      fail(400, 'Confira os dígitos do CPF.');
-  }
+  if (!/^\d{11}$/.test(digits))
+    fail(400, 'Preencha o CPF no formato 000.000.000-00.');
   return digits;
 }
 export function professionalRoles(p) {
@@ -111,26 +104,18 @@ export function professionalRoles(p) {
 }
 function cnpjNumber(value) {
   const number = field(value, 'CNPJ', 18).toUpperCase().replace(/[./-]/g, '');
-  if (!/^[A-Z0-9]{12}\d{2}$/.test(number) || /^(\d)\1+$/.test(number))
-    fail(400, 'Confira o CNPJ informado.');
-  for (const length of [12, 13]) {
-    let sum = 0;
-    for (let i = 0; i < length; i++) {
-      const weight = 2 + (length - 1 - i) % 8;
-      sum += (number.charCodeAt(i) - 48) * weight;
-    }
-    const remainder = sum % 11;
-    if (Number(number[length]) !== (remainder < 2 ? 0 : 11 - remainder))
-      fail(400, 'Confira os dígitos do CNPJ.');
-  }
+  if (!/^[A-Z0-9]{12}\d{2}$/.test(number))
+    fail(400, 'Preencha o CNPJ no formato 00.000.000/0000-00.');
   return number;
 }
 export function profileData(role, body, previousSector) {
   const address = addressData(body.address);
-  const phone = field(body.phone, 'telefone', 35);
+  const rawPhone = field(body.phone, 'telefone', 35);
+  const digits = localPhone(rawPhone);
+  const phone = rawPhone.replace(/\D/g, '') === digits ? rawPhone : digits;
   if (
-    !/^\+?[\d\s()-]+$/.test(phone) ||
-    !/^\d{10,13}$/.test(phone.replace(/\D/g, ''))
+    !/^\+?[\d\s()-]+$/.test(rawPhone) ||
+    !/^\d{10,11}$/.test(digits)
   )
     fail(400, 'Informe o telefone com DDD.');
   const common = { complete: true, city: address.city, address, phone };

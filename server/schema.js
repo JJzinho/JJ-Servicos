@@ -1,6 +1,6 @@
 // Estrutura do banco. Fica em um módulo JavaScript para entrar no pacote da Vercel.
 // Pode ser aplicada várias vezes. Ao mudar a estrutura, atualize schemaVersion.
-export const schemaVersion = 'jj-servicos 2026-11-29';
+export const schemaVersion = 'jj-servicos 2026-11-29 documentos';
 
 export const schema = `CREATE SCHEMA IF NOT EXISTS jj;
 REVOKE ALL ON SCHEMA jj FROM PUBLIC;
@@ -70,8 +70,7 @@ CREATE INDEX IF NOT EXISTS notices_candidate ON jj.notices(account_id, created_a
 ALTER TABLE jj.jobs ADD COLUMN IF NOT EXISTS ai_match jsonb;
 ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS ai_evidence jsonb NOT NULL DEFAULT '[]';
 
-CREATE UNIQUE INDEX IF NOT EXISTS accounts_candidate_cpf
-  ON jj.accounts ((profile->>'cpf')) WHERE role='candidate' AND profile ? 'cpf';
+DROP INDEX IF EXISTS jj.accounts_candidate_cpf;
 ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS match_facts jsonb;
 
 -- Lista de até cinco perfis ativos, com substitutos de triagem na mesma vaga.
@@ -90,5 +89,5 @@ ALTER TABLE jj.selections ADD CONSTRAINT selections_response_check
 ALTER TABLE jj.jobs ADD COLUMN IF NOT EXISTS ai_pending_at timestamptz;
 
 -- Marca a versão aplicada. O servidor compara este texto antes de atualizar o banco.
-COMMENT ON SCHEMA jj IS 'jj-servicos 2026-11-29';
+COMMENT ON SCHEMA jj IS 'jj-servicos 2026-11-29 documentos';
 `;

@@ -50,7 +50,7 @@ test('cadastro da empresa valida CNPJ, setor e contato e aceita descrição opci
   assert.equal(profileData('company', { ...body, sector: 'Outro', otherSector: 'Artesanato' }).otherSector, 'Artesanato');
   assert.equal(profileData('company', { ...body, otherSector: 'Artesanato' }).otherSector, undefined);
   assert.equal(profileData('company', { ...body, cnpj: '04.252.011/0001-10', description: 'Loja de roupas' }).description, 'Loja de roupas');
-  for (const change of [{ cnpj: '' }, { cnpj: '12ABC34501DE36' }, { sector: '' }, { sector: 'Teste' }, { contact: '' }, { phone: '123' }]) {
+  for (const change of [{ cnpj: '' }, { sector: '' }, { sector: 'Teste' }, { contact: '' }, { phone: '123' }]) {
     assert.throws(() => profileData('company', { ...body, ...change }), { status: 400 });
   }
   assert.equal(profileData('company', { ...body, sector: 'Setor antigo' }, 'Setor antigo').sector, 'Setor antigo');
@@ -106,8 +106,8 @@ test('distingue experiência na função e competências parciais', () => {
 
 test('CPF, endereço e experiência de cada função são obrigatórios', () => {
   for (const change of [
-    { cpf: '111.111.111-11' },
-    { cpf: '52998224726' },
+    { cpf: '' },
+    { cpf: '123' },
     { roles: [] },
     { roles: [{ title: 'Caixa', years: 2, summary: '' }] },
     { address: { ...profile.address, number: '' } },
@@ -139,4 +139,11 @@ test('distância entre CEPs influencia a nota e coordenadas ausentes não produz
     }),
     null,
   );
+});
+
+test('documentos exigem somente formato e aceitam dígitos sem validação', () => {
+  for (const cpf of ['111.111.111-11', '52998224726', '00000000000'])
+    assert.equal(profileData('candidate', { ...profile, cpf }).cpf, cpf.replace(/\D/g, ''));
+  const body = { cnpj: '11.111.111/1111-11', sector: 'Comércio', contact: 'Teste', phone: '(81) 8765-4321', address: profile.address };
+  assert.equal(profileData('company', body).cnpj, '11111111111111');
 });

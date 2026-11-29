@@ -21,12 +21,23 @@ test('telefone preserva DDD, fixos, celulares e números com código do país', 
   for (const [raw, expected] of [
     ['8134567890', '(81) 3456-7890'],
     ['81987654321', '(81) 98765-4321'],
-    ['+5581987654321', '+55 (81) 98765-4321'],
-    ['558134567890', '+55 (81) 3456-7890'],
-    ['+14155550123', '+14155550123'],
+    ['+5581987654321', '(81) 98765-4321'],
+    ['558134567890', '(81) 3456-7890'],
     ['', ''],
   ]) {
     assert.equal(formatField('phone', raw), expected);
     assert.equal(formatField('phone', expected), expected);
   }
+});
+
+import { whatsappPhone } from '../public/ui/telefone.js';
+test('WhatsApp acrescenta 55 uma vez e aceita números com ou sem o nono dígito', () => {
+  for (const [phone, expected] of [
+    ['(81) 3333-4444', '558133334444'],
+    ['(81) 8765-4321', '558187654321'],
+    ['(81) 98765-4321', '5581987654321'],
+    ['+55 (81) 98765-4321', '5581987654321'],
+    ['(55) 3333-4444', '555533334444'],
+    ['', ''],
+  ]) assert.equal(whatsappPhone(phone), expected);
 });

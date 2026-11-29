@@ -50,7 +50,9 @@ Em **Cadastre-se**, escolha **Empresa** e informe nome da empresa, e-mail e senh
 | **Endereço** | CEP, rua ou avenida, número, bairro, cidade e UF. O complemento é opcional. Use **S/N** quando o imóvel não tiver número. |
 | **Dados do empresário** | Nome completo e telefone de contato com DDD. |
 
-O formulário aplica máscaras ao CNPJ, ao CEP e ao telefone e converte a UF para maiúsculas. O CNPJ aceita o formato numérico e o alfanumérico e passa pela validação dos dígitos verificadores ao salvar.
+No telefone, informe apenas DDD e número, com 8 ou 9 dígitos após o DDD. O link do WhatsApp inclui o código +55 automaticamente e preserva o número informado.
+
+O formulário aplica máscaras ao CNPJ, ao CEP e ao telefone e converte a UF para maiúsculas. O CNPJ aceita o formato numérico e o alfanumérico e exige somente o formato ao salvar, assim como o CPF. Documentos com dígitos verificadores incorretos e CPFs repetidos são aceitos.
 
 Após **Salvar cadastro**, abra **Configurações da empresa** no menu. Os três campos dessa tela são opcionais e podem ser editados depois.
 

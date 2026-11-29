@@ -1,3 +1,4 @@
+import { whatsappPhone } from './ui/telefone.js';
 import {
   esc,
   input,
@@ -131,8 +132,7 @@ const badge = (status) =>
 const listMax = 5;
 // Links de contato direto. Números com 10 ou 11 dígitos recebem o código do Brasil.
 function contactLinks(phone, email) {
-  const digits = String(phone || '').replace(/\D/g, '');
-  const intl = digits.length <= 11 ? '55' + digits : digits;
+  const intl = whatsappPhone(phone);
   return `<div class="contact">${phone ? `<a class="primary" href="https://wa.me/${intl}" target="_blank" rel="noopener noreferrer">Conversar no WhatsApp</a><a class="outline" href="tel:+${intl}">Ligar · ${esc(phone)}</a>` : ''}${email ? `<a class="inline" href="mailto:${esc(email)}">${esc(email)}</a>` : ''}</div>`;
 }
 function inviteState(c) {
@@ -207,8 +207,9 @@ function profilePage() {
           },
         ]
       : []);
-  const phoneField = input('Telefone de contato', 'phone', p.phone, {
-    type: 'tel', max: 35, extra: 'autocomplete="tel" placeholder="(81) 99999-9999"',
+  const phoneField = input('Telefone de contato (+55)', 'phone', p.phone, {
+    type: 'tel', max: 15, extra: 'autocomplete="tel-national" inputmode="tel" placeholder="(81) 99999-9999"',
+    hint: 'Informe DDD e telefone, com ou sem o 9 inicial. O +55 é incluído automaticamente no WhatsApp.',
   });
   const customSector = p.sector === 'Outro' ? p.otherSector : p.sector && !sectors.includes(p.sector) ? p.sector : '';
   const selectedSector = customSector ? 'Outro' : p.sector;

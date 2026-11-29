@@ -1,3 +1,4 @@
+import { localPhone } from './telefone.js';
 export const esc = (value) =>
   String(value ?? '').replace(
     /[&<>"']/g,
@@ -295,22 +296,13 @@ export function formatField(name, value = '') {
   if (name === 'cep')
     return digits.slice(0, 8).replace(/^(\d{5})(\d)/, '$1-$2');
 
-  const international = text.trimStart().startsWith('+');
-  const brazil =
-    digits.startsWith('55') &&
-    (international || digits.length === 12 || digits.length === 13);
-  if (international && !brazil) return '+' + digits;
-  if (!brazil && digits.length > 11) return digits;
-  const local = brazil ? digits.slice(2) : digits;
-  const prefix = brazil ? '+55' : '';
-  if (!local) return prefix;
-  // Preserve números internacionais já cadastrados, inclusive formatos não brasileiros.
-  if (local.length > 11) return prefix + local;
+  const local = localPhone(text).slice(0, 11);
+  if (!local) return '';
   const ddd = local.slice(0, 2);
   const subscriber = local.slice(2);
   const split = subscriber.length > 8 ? 5 : 4;
   let formatted = '(' + ddd;
   if (subscriber) formatted += ') ' + subscriber.slice(0, split);
   if (subscriber.length > split) formatted += '-' + subscriber.slice(split);
-  return prefix ? prefix + ' ' + formatted : formatted;
+  return formatted;
 }
