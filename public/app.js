@@ -274,7 +274,7 @@ function newJob() {
   return (
     heading(
       'Abrir vaga',
-      'Defina os requisitos que a equipe usará na triagem.',
+      'Defina os requisitos para receber os perfis mais compatíveis.',
     ) +
     `<form id="new-job" class="sheet">
     ${input('Título da vaga', 'title')}${area('Descrição da função', 'description', '', 4000, true)}<div class="form-grid">
@@ -283,7 +283,7 @@ function newJob() {
     ${locationFields(user.profile.address)}
     <label class="check"><input type="checkbox" name="locationRequired">Exigir que o candidato resida na mesma cidade</label>
     ${checklist('Competências obrigatórias', 'required', [...catalog.hard, ...catalog.soft])}${checklist('Competências técnicas desejáveis', 'hard', catalog.hard)}${checklist('Competências comportamentais desejáveis', 'soft', catalog.soft)}
-    ${submit('Abrir vaga para triagem')}</form>`
+    ${submit('Abrir vaga e buscar perfis')}</form>`
   );
 }
 function jobList(jobs, blank = 'As vagas aparecerão aqui.') {
@@ -386,7 +386,7 @@ function cards(list, job, review, slots = listMax) {
       review ? 'Nenhum perfil compatível' : 'A lista está vazia',
       review
         ? 'A triagem considera os perfis autorizados que atendem aos requisitos obrigatórios.'
-        : 'Os perfis disponíveis aparecerão após a revisão da equipe.',
+        : 'Ainda não há perfis que atendam aos requisitos obrigatórios da vaga.',
     );
   return list
     .map((c, index) =>
@@ -477,19 +477,7 @@ async function jobPage(job) {
     ) +
     `<div class="sheet"><p class="prose">${esc(d.description)}</p><dl>${info.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl>
     ${d.locationRequired ? '<p>Residência na cidade da vaga obrigatória.</p>' : ''}</div>`;
-  if (candidate)
-    return (
-      html +
-      (job.stage
-        ? candidateStatus(job)
-        : job.interested
-          ? '<p class="callout">Seu interesse foi registrado.</p>'
-          : job.status !== 'triagem'
-            ? '<p>A triagem desta vaga foi concluída.</p>'
-            : user.consent_at
-              ? '<button class="primary" data-action="interest">Registrar interesse</button>'
-              : link('perfil', 'Completar perfil para participar'))
-    );
+  if (candidate) return html + candidateStatus(job);
   const review = admin && job.status === 'triagem';
   const data = await api(
     '/jobs/' + job.id + (review ? '/review' : '/shortlist'),
@@ -505,13 +493,13 @@ async function jobPage(job) {
     review || admin
       ? ''
       : job.status === 'triagem'
-        ? `<p class="callout">A equipe JJ está selecionando até ${listMax} perfis compatíveis para esta vaga.</p>`
+        ? `<p class="callout">A lista é preenchida automaticamente com até ${listMax} perfis compatíveis.</p>`
         : job.status === 'sent'
-          ? '<p>Envie convites aos candidatos que deseja chamar. Quem aceitar libera o telefone e o e-mail, e passa a ver o telefone da empresa. Se não gostar de um perfil, recuse-o e peça um substituto à equipe JJ.</p>'
+          ? '<p>Envie convites aos candidatos que deseja chamar. Quem aceitar libera o telefone e o e-mail, e passa a ver o telefone da empresa. Se não gostar de um perfil, recuse-o e a lista será reposta com os próximos perfis compatíveis.</p>'
           : '';
   html +=
     '<h2>' +
-    (review ? 'Revisar perfis compatíveis' : 'Perfis enviados') +
+    (review ? 'Revisar perfis compatíveis' : 'Perfis recomendados') +
     '</h2>' +
     intro;
   if (review) html += aiPanel(job);
@@ -520,7 +508,7 @@ async function jobPage(job) {
       ? `<form id="review" data-version="${esc(job.ai_match?.version)}"><p>${slots < listMax ? `A empresa pediu substitutos. Escolha até ${slots} perfil(is).` : `Escolha até ${listMax} perfis para enviar à empresa.`} Os mais bem pontuados já estão marcados.</p>${cards(list, job, true, slots)}${submit('Enviar lista à empresa')}</form>`
       : cards(list, job, review);
   if (!admin && job.status !== 'closed')
-    html += `<div class="end">${job.status === 'sent' && active < listMax ? `<button class="outline" data-action="reopen">Pedir ${listMax - active} substituto(s)</button>` : ''}<button class="outline" data-action="close">Encerrar vaga</button></div>`;
+    html += `<div class="end">${job.status === 'sent' && active < listMax ? `<button class="outline" data-action="reopen">Buscar mais perfis</button>` : ''}<button class="outline" data-action="close">Encerrar vaga</button></div>`;
   return html;
 }
 async function content() {
@@ -569,7 +557,7 @@ async function content() {
       heading('Meus processos') +
       jobList(
         jobs.filter((j) => j.interested || j.stage),
-        'Os processos em que você manifestar interesse ou for pré-selecionado aparecerão aqui.',
+        'Os convites enviados pelas empresas aparecerão aqui.',
       )
     );
   if (path === 'vagas')
@@ -668,7 +656,7 @@ root.addEventListener('submit', async (event) => {
         address: readAddress(form),
         locationRequired: !!data.locationRequired,
       });
-      toast('Vaga aberta para triagem.');
+      toast('Vaga aberta. Os perfis compatíveis já estão disponíveis.');
       go('vaga/' + job.id);
     } else if (form.id === 'ai-generate') {
       await api('/jobs/' + id + '/ai/suggest', 'POST');
@@ -769,7 +757,7 @@ root.addEventListener('click', async (event) => {
       case 'reopen':
         if (
           !confirm(
-            'Pedir substitutos? A vaga volta para a triagem da equipe JJ. Os perfis atuais continuam na lista.',
+            'Buscar os próximos perfis compatíveis para completar a lista?',
           )
         )
           return;

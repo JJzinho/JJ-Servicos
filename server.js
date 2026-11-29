@@ -222,6 +222,13 @@ async function jobFor(db, id, user, lock = false) {
   ).rows[0];
   if (!job || (user.role === 'company' && job.company_id !== user.id))
     fail(404, 'Vaga não encontrada.');
+  if (user.role === 'candidate') {
+    const invitation = await db.query(
+      'SELECT 1 FROM jj.selections WHERE job_id=$1 AND candidate_id=$2 AND invited_at IS NOT NULL AND rejected_at IS NULL',
+      [id, user.id],
+    );
+    if (!invitation.rows.length) fail(404, 'Vaga não encontrada.');
+  }
   return job;
 }
 function requireOpen(job) {
@@ -239,8 +246,7 @@ api.get('/jobs', async (req, res) => {
     FROM jj.jobs j JOIN jj.accounts a ON a.id=j.company_id
     LEFT JOIN jj.selections s ON s.job_id=j.id AND s.candidate_id=$2
     WHERE $1='admin' OR ($1='company' AND j.company_id=$2)
-    OR ($1='candidate' AND (j.status<>'closed' OR s.stage IS NOT NULL OR EXISTS
-      (SELECT 1 FROM jj.interests i WHERE i.job_id=j.id AND i.candidate_id=$2)))
+    OR ($1='candidate' AND s.invited_at IS NOT NULL AND s.rejected_at IS NULL)
     ORDER BY j.created_at DESC,j.id`,
     [role, id],
   );
@@ -254,26 +260,20 @@ api.post('/jobs', allow('company'), async (req, res) => {
     details = jobData({ ...req.body, city: address.city });
   address.point = await locate(address, req.user.profile.address);
   details.address = address;
-  const { rows } = await pool.query(
-    'INSERT INTO jj.jobs(company_id,title,details) VALUES ($1,$2,$3) RETURNING id',
-    [req.user.id, title, details],
-  );
-  res.status(201).json(rows[0]);
-});
-api.post('/jobs/:id/interest', allow('candidate'), async (req, res) => {
-  if (!req.user.consent_at)
-    fail(400, 'Complete o perfil e autorize a participação na triagem.');
-  await transaction(async (db) => {
-    const job = await jobFor(db, req.params.id, req.user, true);
-    if (job.status !== 'triagem')
-      fail(409, 'A triagem desta vaga já terminou.');
-    await db.query(
-      'INSERT INTO jj.interests VALUES ($1,$2) ON CONFLICT DO NOTHING',
-      [job.id, req.user.id],
+  const job = await transaction(async (db) => {
+    const { rows } = await db.query(
+      'INSERT INTO jj.jobs(company_id,title,details) VALUES ($1,$2,$3) RETURNING *',
+      [req.user.id, title, details],
     );
+    await fillShortlist(db, rows[0]);
+    return rows[0];
   });
-  res.json({ ok: true });
+  res.status(201).json({ id: job.id });
 });
+// O candidato participa apenas por convite da empresa.
+api.post('/jobs/:id/interest', allow('candidate'), (req, res) =>
+  res.status(403).json({ error: 'Aguarde um convite da empresa para participar.' }),
+);
 // A lista tem no máximo cinco perfis ativos. Perfis recusados pela empresa,
 // que recusaram o convite ou retiraram a autorização liberam vaga para substitutos.
 async function openSlots(db, jobId) {
@@ -321,6 +321,24 @@ async function ranking(db, job, ids) {
         : [];
     })
     .sort((a, b) => b.score - a.score);
+}
+// Executada sob bloqueio da vaga, inclusive ao repor perfis já recusados.
+async function fillShortlist(db, job) {
+  if (job.status === 'closed') return;
+  const slots = await openSlots(db, job.id);
+  if (!slots) return;
+  const list = (await ranking(db, job)).slice(0, slots);
+  const { rows } = await db.query(
+    'SELECT coalesce(max(position),0)::int AS last FROM jj.selections WHERE job_id=$1',
+    [job.id],
+  );
+  for (const [index, candidate] of list.entries()) {
+    await db.query(
+      'INSERT INTO jj.selections(job_id,candidate_id,position,score,ai_evidence,match_facts) VALUES ($1,$2,$3,$4,$5,$6)',
+      [job.id, candidate.id, rows[0].last + index + 1, candidate.score, JSON.stringify(candidate.evidence ?? []), candidate.facts],
+    );
+  }
+  await db.query("UPDATE jj.jobs SET status='sent' WHERE id=$1", [job.id]);
 }
 api.get('/jobs/:id/review', allow('admin'), async (req, res) => {
   const job = await jobFor(pool, req.params.id, req.user);
@@ -426,15 +444,7 @@ api.post('/jobs/:id/publish', allow('admin'), async (req, res) => {
           candidate.facts,
         ],
       );
-      await notify(
-        db,
-        candidate.id,
-        'Seu perfil foi indicado para a vaga ' +
-          job.title +
-          ' em ' +
-          job.company +
-          '. Se a empresa enviar um convite, você poderá aceitar ou recusar.',
-      );
+
     }
     await db.query("UPDATE jj.jobs SET status='sent' WHERE id=$1", [job.id]);
     await notify(
@@ -452,7 +462,11 @@ async function notify(db, id, message) {
   );
 }
 api.get('/jobs/:id/shortlist', allow('company', 'admin'), async (req, res) => {
-  const job = await jobFor(pool, req.params.id, req.user);
+  const job = await transaction(async (db) => {
+    const current = await jobFor(db, req.params.id, req.user, true);
+    if (req.user.role === 'company') await fillShortlist(db, current);
+    return current;
+  });
   const { rows } = await pool.query(
     `SELECT a.id,a.name,a.email,a.profile,a.consent_at IS NOT NULL AS available,
     s.position,s.stage,s.score,s.ai_evidence AS evidence,s.match_facts AS facts,
@@ -591,11 +605,7 @@ api.post('/jobs/:id/reject', allow('company'), async (req, res) => {
     );
     if (!rows.length)
       fail(409, 'Só é possível recusar perfis que ainda não receberam convite.');
-    await notify(
-      db,
-      candidate,
-      `Seu perfil não seguiu no processo da vaga ${job.title} em ${job.company}.`,
-    );
+
   });
   res.json({ ok: true });
 });
@@ -607,7 +617,7 @@ api.post('/jobs/:id/reopen', allow('company'), async (req, res) => {
       fail(409, 'Só é possível pedir novos perfis depois do envio da lista.');
     if (!(await openSlots(db, job.id)))
       fail(409, 'Recuse um perfil antes de pedir um substituto. A lista tem no máximo cinco perfis.');
-    await db.query("UPDATE jj.jobs SET status='triagem' WHERE id=$1", [job.id]);
+    await fillShortlist(db, job);
   });
   res.json({ ok: true });
 });
@@ -618,8 +628,7 @@ api.post('/jobs/:id/close', allow('company'), async (req, res) => {
     await db.query("UPDATE jj.jobs SET status='closed' WHERE id=$1", [job.id]);
     await db.query(
       `INSERT INTO jj.notices(account_id,message)
-      SELECT candidate_id,$2 FROM (SELECT candidate_id FROM jj.interests WHERE job_id=$1
-        UNION SELECT candidate_id FROM jj.selections WHERE job_id=$1) participants`,
+      SELECT candidate_id,$2 FROM jj.selections WHERE job_id=$1 AND invited_at IS NOT NULL`,
       [
         job.id,
         'Processo encerrado para ' + job.title + ' em ' + job.company + '.',

@@ -66,17 +66,13 @@ Use **Salvar configurações** para registrar as alterações.
 
 ## Percorrer um processo seletivo
 
-1. **Candidato** — clique em **Cadastre-se**, selecione **Candidato** e informe nome, e-mail e senha. Em **Meu perfil**, preencha o CPF, telefone, formação, disponibilidade e endereço. Digite o CEP para buscar rua, bairro, cidade e UF. Complete o número e, se necessário, o complemento. Marque suas funções e clique no nome de cada uma para abrir os campos de anos e descrição. CPF, telefone e CEP são formatados durante a digitação. Marque as competências nas listas ou use **Adicionar** para incluir uma opção. Se quiser, use **Descreva mais sobre você** para contar objetivos, cursos ou trabalhos informais. A empresa lê esse texto junto com o perfil. Autorize a participação na triagem e salve. A autorização pode ser retirada no mesmo formulário. A exclusão da conta requer a senha.
-2. **Empresa** — após completar o cadastro, acesse **Abrir vaga** e defina a função, a jornada e as exigências. O formulário começa com o endereço da empresa e permite alterá-lo para outra unidade. A vaga entra em triagem. O candidato também pode registrar interesse pelo painel de vagas.
-3. **Equipe JJ** — entre pelo link **Acesso da equipe JJ**. Abra a vaga, confira o detalhamento das notas, revise a seleção e clique em **Enviar lista à empresa**. A lista tem no máximo 5 perfis. O sistema considera todo perfil autorizado e compatível, mesmo sem interesse registrado. Os perfis que registraram interesse aparecem identificados.
-4. **Empresa** — recebe um aviso quando a lista fica pronta. Na vaga, os perfis aparecem sem telefone e sem e-mail. Clique em **Enviar convite** nos candidatos que deseja chamar ou em **Recusar perfil** nos que não interessam.
-5. **Candidato** — recebe o convite em **Avisos** e abre a vaga para **Aceitar convite** ou **Recusar**. Ao aceitar, o candidato vê o nome do responsável e o telefone da empresa, com atalhos para WhatsApp e ligação. A empresa passa a ver o telefone e o e-mail do candidato e é avisada da resposta.
-6. **Empresa** — conversa com o candidato pelo telefone, registra as etapas (entrevista, contratado ou não selecionado) dos candidatos que aceitaram e encerra o processo. Perfis recusados pela empresa, convites recusados e autorizações retiradas liberam espaço na lista. **Pedir substituto(s)** devolve a vaga à triagem, e a equipe JJ completa a lista até 5 perfis ativos sem repetir candidatos.
-7. **Candidato** — acompanha as etapas em **Meus processos** e os retornos em **Avisos**.
+1. O candidato completa o perfil e autoriza a participação na seleção.
+2. A empresa abre uma vaga e recebe automaticamente os cinco perfis mais compatíveis disponíveis. Se houver menos de cinco candidatos que atendam aos requisitos, aparecem os disponíveis. Ao abrir novamente a lista, o sistema completa as posições livres com novos perfis.
+3. A empresa escolhe quem chamar e usa **Enviar convite**. Somente a partir desse envio a vaga aparece para o candidato, com um aviso e as opções de aceitar ou recusar.
+4. Ao aceitar, o candidato vê o telefone cadastrado da empresa e pode conversar pelo WhatsApp. A empresa passa a ver o telefone e o e-mail do candidato. A recusa mantém os contatos ocultos.
+5. Perfis recusados e candidatos que recusam o convite ou retiram o consentimento liberam posições para novas recomendações. A empresa acompanha as etapas e pode encerrar a vaga.
 
-Se um candidato retirar a autorização ou excluir a conta, o perfil aparece como indisponível na lista e a empresa recebe um aviso.
-
-O acesso às vagas, processos e avisos é liberado após o cadastro completo. Candidatos e empresas cadastrados na versão anterior podem entrar para completar o perfil. A função e o resumo antigos aparecem no formulário. O consentimento para participar da triagem continua opcional. O complemento também é opcional.
+As recomendações consideram apenas candidatos com cadastro completo, consentimento e requisitos obrigatórios atendidos. A lista usa a pontuação profissional e regional descrita abaixo. As rotas de interesse espontâneo ficam desativadas, e uma vaga sem convite permanece fora do painel do candidato.
 
 ## Recomendar perfis com Gemini
 
