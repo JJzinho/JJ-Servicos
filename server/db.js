@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { readFileSync } from 'node:fs';
+import { schema, schemaVersion } from './schema.js';
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString)
@@ -38,4 +39,28 @@ export async function transaction(work) {
   } finally {
     db.release();
   }
+}
+
+// Cria ou atualiza o schema jj na primeira requisição de cada instância.
+// Só executa o script quando a versão gravada no banco é diferente da atual.
+// O bloqueio consultivo impede que duas instâncias atualizem ao mesmo tempo.
+let ready;
+export function ensureSchema({ force = false } = {}) {
+  ready ??= (async () => {
+    const current = async (db) =>
+      (
+        await db.query(
+          "SELECT obj_description(oid, 'pg_namespace') AS version FROM pg_namespace WHERE nspname='jj'",
+        )
+      ).rows[0]?.version;
+    if (!force && (await current(pool)) === schemaVersion) return;
+    await transaction(async (db) => {
+      await db.query('SELECT pg_advisory_xact_lock(4815162342)');
+      if (force || (await current(db)) !== schemaVersion) await db.query(schema);
+    });
+  })().catch((error) => {
+    ready = undefined;
+    throw error;
+  });
+  return ready;
 }

@@ -1,4 +1,8 @@
-CREATE SCHEMA IF NOT EXISTS jj;
+// Estrutura do banco. Fica em um módulo JavaScript para entrar no pacote da Vercel.
+// Pode ser aplicada várias vezes. Ao mudar a estrutura, atualize schemaVersion.
+export const schemaVersion = 'jj-servicos 2026-11-29';
+
+export const schema = `CREATE SCHEMA IF NOT EXISTS jj;
 REVOKE ALL ON SCHEMA jj FROM PUBLIC;
 
 CREATE TABLE IF NOT EXISTS jj.accounts (
@@ -84,3 +88,7 @@ ALTER TABLE jj.selections ADD CONSTRAINT selections_response_check
   CHECK (response IN ('accepted','declined') AND invited_at IS NOT NULL OR response IS NULL);
 -- Marca uma consulta ao Gemini em andamento, válida entre instâncias do servidor.
 ALTER TABLE jj.jobs ADD COLUMN IF NOT EXISTS ai_pending_at timestamptz;
+
+-- Marca a versão aplicada. O servidor compara este texto antes de atualizar o banco.
+COMMENT ON SCHEMA jj IS 'jj-servicos 2026-11-29';
+`;

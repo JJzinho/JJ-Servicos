@@ -4,7 +4,7 @@ import { rateLimit } from 'express-rate-limit';
 import { fileURLToPath } from 'node:url';
 import { approveTerms, GeminiUnavailable } from './server/gemini.js';
 import { analysis, equivalences } from './server/equivalencias.js';
-import { pool, transaction } from './server/db.js';
+import { ensureSchema, pool, transaction } from './server/db.js';
 import {
   allow,
   authenticated,
@@ -44,6 +44,14 @@ app.use((req, res, next) => {
   next();
 });
 app.use('/api', api);
+api.use(async (req, res, next) => {
+  // Se o banco estiver fora, segue: as rotas respondem com o próprio erro
+  // e a próxima requisição tenta atualizar o schema de novo.
+  await ensureSchema().catch((error) =>
+    console.error('Falha ao preparar o banco', error.code || error.name),
+  );
+  next();
+});
 api.use(
   (req, res, next) => {
     res.set('Cache-Control', 'no-store');

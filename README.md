@@ -38,7 +38,7 @@ Importe o repositório usando a raiz do projeto (a pasta que contém `server.js`
 
 Em **Settings → Environment Variables**, configure `DATABASE_URL` com a URI do pooler Supabase para o ambiente que você vai publicar. Se o banco exigir o certificado, configure `PG_CA_PEM` com o conteúdo completo do arquivo do Supabase, incluindo as linhas BEGIN e END CERTIFICATE. O caminho de arquivo `PG_CA_FILE` é destinado à instalação local. Para ativar a IA, configure também `GEMINI_API_KEY` e, se necessário, `GEMINI_MODEL`.
 
-Após salvar as variáveis, publique um novo deploy. Para testar a ligação com a API, abra `/api/me` em uma janela anônima. A resposta esperada antes do login é HTTP 401 com a mensagem JSON “Entre para acessar o sistema.”. O primeiro login com uma conta existente confirma também a conexão com o banco.
+Após salvar as variáveis, publique um novo deploy. Na primeira requisição, o servidor cria ou atualiza as tabelas do schema `jj` sozinho, então não é preciso rodar `npm run db:setup` para publicar uma nova versão. Para testar a ligação com a API, abra `/api/me` em uma janela anônima. A resposta esperada antes do login é HTTP 401 com a mensagem JSON “Entre para acessar o sistema.”. O primeiro login com uma conta existente confirma também a conexão com o banco.
 
 ## Cadastro e configurações da empresa
 
@@ -125,7 +125,7 @@ Experiência ou competências desejáveis sem exigência recebem a pontuação m
 | [server.js](server.js) e [server/auth.js](server/auth.js) | Rotas sob `/api`, controle de acesso, sessões e entrega do frontend. |
 | [server/domain.js](server/domain.js) | Validação de perfis, configurações e vagas, critérios de elegibilidade e cálculo da nota. |
 | [server/address.js](server/address.js) e [server/gemini.js](server/gemini.js) | Consulta de CEP, cálculo de distância e integração com o Gemini. |
-| [server/db.js](server/db.js), [db/schema.sql](db/schema.sql) e [scripts/](scripts/) | Conexões e transações PostgreSQL, estrutura do banco, preparação da base e criação de administradores. |
+| [server/db.js](server/db.js), [server/schema.js](server/schema.js) e [scripts/](scripts/) | Conexões e transações PostgreSQL, estrutura do banco, preparação da base e criação de administradores. |
 
 ### Como os dados são gravados
 

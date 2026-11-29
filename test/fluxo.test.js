@@ -3,7 +3,6 @@
 //   TEST_DATABASE_URL=postgresql://usuario@localhost:5432/jj_test npm test
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const databaseUrl = process.env.TEST_DATABASE_URL;
@@ -46,10 +45,10 @@ test('vaga: lista de até 5 perfis, recusa, convite, aceite e contato liberado',
           neighborhood: 'Recife', location: { coordinates: { latitude: '-8.06', longitude: '-34.87' } },
         })))
       : realFetch(url, options);
-  const { pool } = await import('../server/db.js');
+  const { pool, ensureSchema } = await import('../server/db.js');
   const { hashPassword } = await import('../server/auth.js');
   const { default: app } = await import('../server.js');
-  await pool.query(await readFile(new URL('../db/schema.sql', import.meta.url), 'utf8'));
+  await ensureSchema();
   await pool.query('TRUNCATE jj.accounts CASCADE');
   await pool.query(
     "INSERT INTO jj.accounts(role,name,email,password_hash) VALUES ('admin','Equipe JJ','equipe@teste.dev',$1)",
