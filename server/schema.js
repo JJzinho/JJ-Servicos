@@ -1,6 +1,6 @@
 // Estrutura do banco. Fica em um módulo JavaScript para entrar no pacote da Vercel.
 // Pode ser aplicada várias vezes. Ao mudar a estrutura, atualize schemaVersion.
-export const schemaVersion = 'jj-servicos 2026-11-29 documentos';
+export const schemaVersion = 'jj-servicos 2026-11-30 documentos repetidos';
 
 export const schema = `CREATE SCHEMA IF NOT EXISTS jj;
 REVOKE ALL ON SCHEMA jj FROM PUBLIC;
@@ -70,7 +70,21 @@ CREATE INDEX IF NOT EXISTS notices_candidate ON jj.notices(account_id, created_a
 ALTER TABLE jj.jobs ADD COLUMN IF NOT EXISTS ai_match jsonb;
 ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS ai_evidence jsonb NOT NULL DEFAULT '[]';
 
+-- Remove a regra antiga e índices equivalentes instalados com outros nomes.
+-- O CPF e o CNPJ permanecem dados de cadastro, sem unicidade entre contas.
 DROP INDEX IF EXISTS jj.accounts_candidate_cpf;
+DO $$ DECLARE document_index record;
+BEGIN
+  FOR document_index IN
+    SELECT idx.indexrelid::regclass AS index_name
+    FROM pg_index idx
+    WHERE idx.indrelid = 'jj.accounts'::regclass
+      AND idx.indisunique AND NOT idx.indisprimary
+      AND pg_get_expr(idx.indexprs, idx.indrelid) ~ '''(cpf|cnpj)'''
+  LOOP
+    EXECUTE format('DROP INDEX %s', document_index.index_name);
+  END LOOP;
+END $$;
 ALTER TABLE jj.selections ADD COLUMN IF NOT EXISTS match_facts jsonb;
 
 -- Lista de até cinco perfis ativos, com substitutos de triagem na mesma vaga.
@@ -89,5 +103,5 @@ ALTER TABLE jj.selections ADD CONSTRAINT selections_response_check
 ALTER TABLE jj.jobs ADD COLUMN IF NOT EXISTS ai_pending_at timestamptz;
 
 -- Marca a versão aplicada. O servidor compara este texto antes de atualizar o banco.
-COMMENT ON SCHEMA jj IS 'jj-servicos 2026-11-29 documentos';
+COMMENT ON SCHEMA jj IS 'jj-servicos 2026-11-30 documentos repetidos';
 `;

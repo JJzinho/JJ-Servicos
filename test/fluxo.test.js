@@ -50,6 +50,11 @@ test('vaga: lista de até 5 perfis, recusa, convite, aceite e contato liberado',
   const { default: app } = await import('../server.js');
   await ensureSchema();
   await pool.query('TRUNCATE jj.accounts CASCADE');
+  // Reproduz instalações antigas com índices que bloqueavam documentos repetidos.
+  await pool.query(`CREATE UNIQUE INDEX legacy_cpf ON jj.accounts ((profile->>'cpf'));
+    CREATE UNIQUE INDEX legacy_cnpj ON jj.accounts ((profile->>'cnpj'));`);
+  const { schema } = await import('../server/schema.js');
+  await pool.query(schema);
   await pool.query(
     "INSERT INTO jj.accounts(role,name,email,password_hash) VALUES ('admin','Equipe JJ','equipe@teste.dev',$1)",
     [await hashPassword('senha-da-equipe')],
@@ -81,11 +86,20 @@ test('vaga: lista de até 5 perfis, recusa, convite, aceite e contato liberado',
       name: 'Padaria Boa', cnpj: cnpj(112223330001), sector: 'Comércio',
       contact: 'Maria Souza', phone: '(81) 3333-4444', address,
     })).status, 200);
+    const duplicateCompany = await client('company', 'outra-empresa@teste.dev', 'Outra empresa');
+    const companyData = (await company('/me')).data;
+    assert.equal((await duplicateCompany('/me', 'PUT', {
+      ...companyData.profile, name: 'Outra empresa',
+    })).status, 200, 'empresas diferentes podem usar o mesmo CNPJ');
+    assert.equal((await duplicateCompany('/me', 'PUT', {
+      ...companyData.profile, name: 'Empresa alterada', contact: 'Contato alterado',
+    })).status, 200);
+    assert.equal((await duplicateCompany('/me')).data.name, 'Empresa alterada');
     const candidates = [];
     for (let i = 1; i <= 7; i++) {
       const call = await client('candidate', `c${i}@teste.dev`, `Candidato ${i}`);
       const saved = await call('/me', 'PUT', {
-        name: `Candidato ${i}`, cpf: cpf(100000000 + i), phone: `(81) 9999${i}-000${i}`,
+        name: `Candidato ${i}`, cpf: '111.111.111-11', phone: `(81) 9999${i}-000${i}`,
         school: 'Médio', availability: 'Manhã', hard: ['Atendimento'], soft: [],
         roles: [{ title: 'Atendente', years: i, summary: 'Atendimento ao público.' }],
         address, consent: true,
@@ -94,6 +108,14 @@ test('vaga: lista de até 5 perfis, recusa, convite, aceite e contato liberado',
       candidates.push({ call, id: (await call('/me')).data.id });
     }
 
+    const candidateBefore = (await candidates[0].call('/me')).data;
+    assert.equal((await candidates[0].call('/me', 'PUT', {
+      ...candidateBefore.profile, name: 'Nome alterado', phone: '(81) 3333-4444', consent: true,
+    })).status, 200);
+    const candidateAfter = (await candidates[0].call('/me')).data;
+    assert.equal(candidateAfter.name, 'Nome alterado');
+    assert.equal(candidateAfter.profile.cpf, '11111111111');
+    assert.equal(candidateAfter.profile.phone, '(81) 3333-4444');
     // Campo opcional "sobre você" chega à empresa junto com o perfil.
     const me = (await candidates[0].call('/me')).data;
     assert.equal((await candidates[0].call('/me', 'PUT', {

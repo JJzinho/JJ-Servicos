@@ -40,6 +40,12 @@ Em **Settings → Environment Variables**, configure `DATABASE_URL` com a URI do
 
 Após salvar as variáveis, publique um novo deploy. Na primeira requisição, o servidor cria ou atualiza as tabelas do schema `jj` sozinho, então não é preciso rodar `npm run db:setup` para publicar uma nova versão. Para testar a ligação com a API, abra `/api/me` em uma janela anônima. A resposta esperada antes do login é HTTP 401 com a mensagem JSON “Entre para acessar o sistema.”. O primeiro login com uma conta existente confirma também a conexão com o banco.
 
+## Alterar um cadastro existente
+
+Entre na conta e clique em **Alterar cadastro** no painel ou no menu. Os dados atuais aparecem preenchidos. Edite e clique em **Salvar alterações**. O candidato pode mudar seus dados pessoais, telefone, endereço e experiência. A empresa pode mudar seus dados e contato.
+
+CPF e CNPJ aceitam repetição entre contas e exigem somente o formato. A atualização do servidor remove automaticamente os índices antigos que exigiam documentos exclusivos. Em uma instalação local existente, execute `npm run db:setup` e reinicie com `npm start`.
+
 ## Cadastro e configurações da empresa
 
 Em **Cadastre-se**, escolha **Empresa** e informe nome da empresa, e-mail e senha de 8 a 128 caracteres. Depois do primeiro acesso, abra **Minha empresa** e preencha o cadastro.

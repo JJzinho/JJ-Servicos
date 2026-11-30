@@ -167,7 +167,7 @@ function authPage() {
 const menu = {
   candidate: [
     ['inicio', 'Painel', 'layout'],
-    ['perfil', 'Meu perfil', 'user'],
+    ['perfil', 'Alterar cadastro', 'user'],
     ['vagas', 'Vagas', 'briefcase'],
     ['processos', 'Meus processos', 'file'],
     ['avisos', 'Avisos', 'bell'],
@@ -176,7 +176,7 @@ const menu = {
     ['inicio', 'Painel', 'layout'],
     ['vagas', 'Minhas vagas', 'briefcase'],
     ['nova', 'Abrir vaga', 'plus'],
-    ['perfil', 'Minha empresa', 'building'],
+    ['perfil', 'Alterar cadastro', 'building'],
     ['configuracoes', 'Configurações da empresa', 'layout'],
     ['avisos', 'Avisos', 'bell'],
   ],
@@ -224,7 +224,7 @@ function profilePage() {
       phoneField;
   return (
     heading(
-      company ? 'Minha empresa' : 'Meu perfil',
+      p.complete ? 'Alterar cadastro' : company ? 'Minha empresa' : 'Meu perfil',
       p.complete
         ? esc(user.email)
         : 'Conclua o cadastro para acessar o painel.',
@@ -249,7 +249,7 @@ function profilePage() {
           ) +
           `</section><section class="sheet profile-section"><h2>Autorização para triagem</h2><label class="check"><input type="checkbox" name="consent" ${user.consent_at ? 'checked' : ''}><span>Autorizo a JJ Serviços a incluir meu perfil na triagem e compartilhar meus dados profissionais com as empresas para cujas vagas eu for indicado. Meu telefone e meu e-mail só são liberados para a empresa quando eu aceitar um convite. A análise com IA usa competências da vaga e a distância aproximada entre os CEPs.</span></label></section>`
     }
-    ${submit('Salvar cadastro')}</form>${company ? '' : `<details class="danger"><summary>Excluir minha conta</summary><form id="delete"><p>A exclusão remove seu perfil, suas participações e seus avisos.</p>${input('Confirme sua senha', 'password', '', { type: 'password', max: 128 })}${submit('Excluir definitivamente')}</form></details>`}`
+    ${submit(p.complete ? 'Salvar alterações' : 'Salvar cadastro')}</form>${company ? '' : `<details class="danger"><summary>Excluir minha conta</summary><form id="delete"><p>A exclusão remove seu perfil, suas participações e seus avisos.</p>${input('Confirme sua senha', 'password', '', { type: 'password', max: 128 })}${submit('Excluir definitivamente')}</form></details>`}`
   );
 }
 function companySettings() {
@@ -332,7 +332,8 @@ function overview(jobs) {
           ? 'Painel da empresa'
           : 'Painel da equipe',
       esc(user.name),
-      company ? link('nova', icon('plus') + ' Abrir vaga', 'primary') : '',
+      (user.role !== 'admin' ? link('perfil', 'Alterar cadastro', 'outline') : '') +
+      (company ? link('nova', icon('plus') + ' Abrir vaga', 'primary') : ''),
     ) +
     ((company && !user.profile.city) || (candidate && !user.consent_at)
       ? `<div class="callout"><div><strong>${company ? 'Complete o cadastro da empresa' : 'Ative seu perfil para a triagem'}</strong><p>${company ? 'Informe os dados da empresa para abrir sua primeira vaga.' : 'Revise seus dados e autorize o envio do perfil às empresas.'}</p></div>${link('perfil', 'Revisar cadastro', 'inline')}</div>`
