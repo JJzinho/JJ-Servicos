@@ -75,7 +75,7 @@ Use **Salvar configurações** para registrar as alterações.
 1. O candidato completa o perfil e autoriza a participação na seleção.
 2. A empresa abre uma vaga e recebe automaticamente os cinco perfis mais compatíveis disponíveis. Se houver menos de cinco candidatos que atendam aos requisitos, aparecem os disponíveis. Ao abrir novamente a lista, o sistema completa as posições livres com novos perfis.
 3. A empresa escolhe quem chamar e usa **Enviar convite**. Somente a partir desse envio a vaga aparece para o candidato, com um aviso e as opções de aceitar ou recusar.
-4. Ao aceitar, o candidato vê o telefone cadastrado da empresa e pode conversar pelo WhatsApp. A empresa passa a ver o telefone e o e-mail do candidato. A recusa mantém os contatos ocultos.
+4. Ao aceitar, o candidato vê o telefone cadastrado da empresa e usa **Conversar com a empresa no WhatsApp** para iniciar a conversa nesse número. O painel da empresa informa que o candidato já pode entrar em contato. A empresa passa a ver o telefone e o e-mail do candidato. A recusa mantém os contatos ocultos.
 5. Perfis recusados e candidatos que recusam o convite ou retiram o consentimento liberam posições para novas recomendações. A empresa acompanha as etapas e pode encerrar a vaga.
 
 As recomendações consideram apenas candidatos com cadastro completo, consentimento e requisitos obrigatórios atendidos. A lista usa a pontuação profissional e regional descrita abaixo. As rotas de interesse espontâneo ficam desativadas, e uma vaga sem convite permanece fora do painel do candidato.

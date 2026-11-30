@@ -130,10 +130,11 @@ const link = (path, text, kind = 'outline') =>
 const badge = (status) =>
   `<span class="badge ${status}">${statusName[status]}</span>`;
 const listMax = 5;
-// Links de contato direto. Números com 10 ou 11 dígitos recebem o código do Brasil.
-function contactLinks(phone, email) {
+// O candidato inicia a conversa usando o telefone cadastrado pela empresa.
+function companyContactLinks(phone) {
   const intl = whatsappPhone(phone);
-  return `<div class="contact">${phone ? `<a class="primary" href="https://wa.me/${intl}" target="_blank" rel="noopener noreferrer">Conversar no WhatsApp</a><a class="outline" href="tel:+${intl}">Ligar · ${esc(phone)}</a>` : ''}${email ? `<a class="inline" href="mailto:${esc(email)}">${esc(email)}</a>` : ''}</div>`;
+  if (!intl) return '<p>O telefone da empresa está indisponível. Aguarde a atualização do cadastro.</p>';
+  return `<div class="contact"><a class="primary" href="https://wa.me/${intl}" target="_blank" rel="noopener noreferrer">Conversar com a empresa no WhatsApp</a><a class="outline" href="tel:+${intl}">Ligar para a empresa · ${esc(phone)}</a></div>`;
 }
 function inviteState(c) {
   if (c.rejected_at) return 'Perfil recusado pela empresa';
@@ -419,7 +420,11 @@ function participant(c, job) {
   const open = job.status !== 'closed',
     company = user.role === 'company';
   let html = `<p class="invite-state">${esc(inviteState(c))}</p>`;
-  if (c.phone || c.email) html += contactLinks(c.phone, c.email);
+  if (c.response === 'accepted') {
+    html += '<p>O candidato aceitou o convite e já pode conversar pelo WhatsApp cadastrado da empresa.</p>';
+    if (c.phone) html += `<p><strong>Telefone do candidato</strong> · ${esc(c.phone)}</p>`;
+    if (c.email) html += `<p><strong>E-mail do candidato</strong> · ${esc(c.email)}</p>`;
+  }
   if (company && open && !c.invited_at && !c.rejected_at)
     html += `<div class="contact"><button class="primary" type="button" data-action="invite" data-candidate="${esc(c.id)}">Enviar convite</button><button class="outline" type="button" data-action="reject" data-candidate="${esc(c.id)}">Recusar perfil</button></div>`;
   if (c.response === 'accepted')
@@ -431,7 +436,7 @@ function participant(c, job) {
 }
 function candidateStatus(job) {
   if (job.response === 'accepted')
-    return `<div class="callout"><div><strong>Você aceitou o convite · Etapa: ${esc(job.stage)}</strong><p>Fale com ${esc(job.company_contact?.name || job.company)} pelo telefone da empresa.</p></div></div>${contactLinks(job.company_contact?.phone)}`;
+    return `<div class="callout"><div><strong>Você aceitou o convite · Etapa: ${esc(job.stage)}</strong><p>Fale com ${esc(job.company_contact?.name || job.company)} pelo telefone da empresa.</p></div></div>${companyContactLinks(job.company_contact?.phone)}`;
   if (job.response === 'declined')
     return '<p class="callout">Você recusou o convite para esta vaga.</p>';
   if (job.invited_at)
